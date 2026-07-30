@@ -80,7 +80,7 @@ export default function AutomationsTab({ clientId, channels = [] }) {
   };
 
   const handleSave = async () => {
-    const config = {};
+    const config = { notification_numbers: notificationNumbers };
     if (autoType === 'auto_reply_review') {
       config.mode = templateMode;
       if (templateMode === 'manual') {
@@ -91,8 +91,6 @@ export default function AutomationsTab({ clientId, channels = [] }) {
       } else {
         config.response_tone = responseTone;
       }
-    } else if (autoType === 'review_notification') {
-      config.notification_numbers = notificationNumbers;
     }
 
     try {
@@ -244,7 +242,7 @@ export default function AutomationsTab({ clientId, channels = [] }) {
               </>
             )}
 
-            {autoType === 'review_notification' && (
+            {(autoType === 'auto_reply_review' || autoType === 'review_notification') && (
               <>
                 <div>
                   <Label className="mb-2 block">Números de Notificação (WhatsApp)</Label>

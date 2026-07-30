@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Client, Channel, Review } from '@/api/entities';
+import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
 import { Card } from '@/components/ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -24,10 +24,10 @@ export default function Reports() {
   useEffect(() => {
     (async () => {
       try {
-        let cl = await Client.list('-created_date', 200);
+        let cl = await base44.entities.Client.list('-created_date', 200);
         if (!isAdmin) cl = cl.filter(c => c.assigned_user_id === user?.id);
-        const chs = await Channel.list('-created_date', 200);
-        const revs = await Review.list('-created_date', 500);
+        const chs = await base44.entities.Channel.list('-created_date', 200);
+        const revs = await base44.entities.Review.list('-created_date', 500);
         setClients(cl);
         setAllChannels(chs);
         setReviews(revs);

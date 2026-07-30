@@ -145,6 +145,7 @@ export default function Usuarios() {
                   <th className="pb-3 pr-4 font-medium">Email</th>
                   <th className="pb-3 pr-4 font-medium">Role</th>
                   <th className="pb-3 pr-4 font-medium">Clientes</th>
+                  <th className="pb-3 pr-4 font-medium">Data</th>
                   <th className="pb-3 font-medium text-right">Ações</th>
                 </tr>
               </thead>
@@ -162,6 +163,9 @@ export default function Usuarios() {
                       </td>
                       <td className="py-3 pr-4 text-sm text-muted-foreground max-w-xs">
                         {assigned.length > 0 ? assigned.join(', ') : '—'}
+                      </td>
+                      <td className="py-3 pr-4 text-sm text-muted-foreground whitespace-nowrap">
+                        {u.created_date ? new Date(u.created_date).toLocaleDateString('pt-BR') : '—'}
                       </td>
                       <td className="py-3 text-right">
                         <div className="flex justify-end gap-2">

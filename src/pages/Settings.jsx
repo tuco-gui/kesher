@@ -1,16 +1,89 @@
+import { useState, useEffect } from 'react';
 import { useAuth } from '@/lib/AuthContext';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { base44 } from '@/api/base44Client';
-import { User, Shield, LogOut } from 'lucide-react';
+import { User, Shield, LogOut, Plug, Zap, Save, Eye, EyeOff } from 'lucide-react';
+import { useToast } from '@/components/ui/use-toast';
 
 export default function Settings() {
   const { user } = useAuth();
+  const { toast } = useToast();
+  const [settingsId, setSettingsId] = useState(null);
+  const [zernioToken, setZernioToken] = useState('');
+  const [evolutionKey, setEvolutionKey] = useState('');
+  const [showZernio, setShowZernio] = useState(false);
+  const [showEvolution, setShowEvolution] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const settings = await base44.entities.AppSettings.list(null, 10);
+        if (settings.length > 0) {
+          setSettingsId(settings[0].id);
+          setZernioToken(settings[0].zernio_api_token || '');
+          setEvolutionKey(settings[0].evolution_api_key || '');
+        }
+      } catch (e) { console.error(e); }
+      setLoading(false);
+    })();
+  }, []);
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      const data = { zernio_api_token: zernioToken, evolution_api_key: evolutionKey };
+      if (settingsId) {
+        await base44.entities.AppSettings.update(settingsId, data);
+      } else {
+        const created = await base44.entities.AppSettings.create(data);
+        setSettingsId(created.id);
+      }
+      toast({ title: 'Configurações salvas', description: 'Integrações globais atualizadas.' });
+    } catch (e) {
+      toast({ title: 'Erro ao salvar', description: e.message, variant: 'destructive' });
+    }
+    setSaving(false);
+  };
+
   return (
     <div>
       <h1 className="text-2xl font-bold tracking-tight mb-1">Configurações</h1>
-      <p className="text-muted-foreground mb-6">Preferências da conta</p>
-      <Card className="p-6 max-w-md">
+      <p className="text-muted-foreground mb-6">Integrações globais e preferências da conta</p>
+
+      <div className="grid gap-6 max-w-2xl mb-8">
+        <Card className="p-6">
+          <div className="flex items-center gap-3 mb-4">
+            <div className="p-2.5 bg-primary/10 rounded-xl"><Plug className="w-5 h-5 text-primary" /></div>
+            <div><h3 className="font-semibold">Zernio API</h3><p className="text-sm text-muted-foreground">Token da API do Zernio (global)</p></div>
+          </div>
+          <Label className="mb-2 block">Zernio API Token</Label>
+          <div className="relative">
+            <Input type={showZernio ? 'text' : 'password'} value={zernioToken} onChange={(e) => setZernioToken(e.target.value)} placeholder="Cole o token aqui" className="pr-10" />
+            <button type="button" onClick={() => setShowZernio(!showZernio)} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground">{showZernio ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}</button>
+          </div>
+        </Card>
+
+        <Card className="p-6">
+          <div className="flex items-center gap-3 mb-4">
+            <div className="p-2.5 bg-primary/10 rounded-xl"><Zap className="w-5 h-5 text-primary" /></div>
+            <div><h3 className="font-semibold">Evolution API</h3><p className="text-sm text-muted-foreground">API key da Evolution API (global)</p></div>
+          </div>
+          <Label className="mb-2 block">Evolution API Key</Label>
+          <div className="relative">
+            <Input type={showEvolution ? 'text' : 'password'} value={evolutionKey} onChange={(e) => setEvolutionKey(e.target.value)} placeholder="Cole a API key aqui" className="pr-10" />
+            <button type="button" onClick={() => setShowEvolution(!showEvolution)} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground">{showEvolution ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}</button>
+          </div>
+        </Card>
+
+        <Button onClick={handleSave} disabled={saving || loading} className="w-fit"><Save className="w-4 h-4 mr-2" /> {saving ? 'Salvando...' : 'Salvar Configurações'}</Button>
+      </div>
+
+      <Card className="p-6 max-w-2xl">
         <div className="flex items-center gap-3 mb-4">
           <div className="p-2.5 bg-primary/10 rounded-xl"><User className="w-5 h-5 text-primary" /></div>
           <div><p className="font-semibold">{user?.full_name || user?.email}</p><p className="text-sm text-muted-foreground">{user?.email}</p></div>

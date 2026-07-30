@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Integration } from '@/api/entities';
+import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -41,7 +41,7 @@ export default function IntegrationsTab({ clientId }) {
   const load = async () => {
     setLoading(true);
     try {
-      const ints = await Integration.filter({ client_id: clientId });
+      const ints = await base44.entities.Integration.filter({ client_id: clientId });
       setIntegrations(ints);
     } catch (e) { console.error(e); }
     setLoading(false);
@@ -75,9 +75,9 @@ export default function IntegrationsTab({ clientId }) {
 
     try {
       if (editTarget) {
-        await Integration.update(editTarget.id, { credentials, status: 'conectado' });
+        await base44.entities.Integration.update(editTarget.id, { credentials, status: 'conectado' });
       } else {
-        await Integration.create({ client_id: clientId, integration_type: integType, credentials, status: 'conectado' });
+        await base44.entities.Integration.create({ client_id: clientId, integration_type: integType, credentials, status: 'conectado' });
       }
       toast({ title: 'Integração salva', description: 'Credenciais atualizadas com sucesso.' });
       setDialogOpen(false);
@@ -88,7 +88,7 @@ export default function IntegrationsTab({ clientId }) {
   };
 
   const handleDelete = async (integ) => {
-    await Integration.delete(integ.id);
+    await base44.entities.Integration.delete(integ.id);
     toast({ title: 'Integração removida' });
     load();
   };

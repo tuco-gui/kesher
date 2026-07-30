@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { Client, Channel, Review } from '@/api/entities';
+import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -19,9 +19,9 @@ export default function Dashboard() {
   const loadData = async () => {
     setLoading(true);
     try {
-      let cl = await Client.list('-created_date', 200);
+      let cl = await base44.entities.Client.list('-created_date', 200);
       if (!cl || cl.length === 0) {
-        try { cl = await Client.filter({}); } catch (e) { cl = []; }
+        try { cl = await base44.entities.Client.filter({}); } catch (e) { cl = []; }
       }
       if (!cl || cl.length === 0) {
         try {
@@ -35,8 +35,8 @@ export default function Dashboard() {
         } catch (e) { cl = []; }
       }
       const [ch, rev] = await Promise.all([
-        Channel.list('-created_date', 200),
-        Review.list('-created_date', 200),
+        base44.entities.Channel.list('-created_date', 200),
+        base44.entities.Review.list('-created_date', 200),
       ]);
       const filtered = isAdmin ? cl : cl.filter(c => c.assigned_user_id === user?.id);
       setClients(filtered);
