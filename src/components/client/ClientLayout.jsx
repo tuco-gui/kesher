@@ -5,7 +5,10 @@ import { useAuth } from '@/lib/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
-import { ArrowLeft, Trash2, LayoutGrid, Radio, Plug, Zap } from 'lucide-react';
+import { ArrowLeft, Trash2, LayoutGrid, Radio, Plug, Zap, Pencil } from 'lucide-react';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { useToast } from '@/components/ui/use-toast';
 
 const subNav = [
@@ -25,6 +28,8 @@ export default function ClientLayout() {
   const [client, setClient] = useState(null);
   const [channels, setChannels] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [editOpen, setEditOpen] = useState(false);
+  const [editName, setEditName] = useState('');
 
   const load = async () => {
     try {
@@ -43,6 +48,19 @@ export default function ClientLayout() {
     const newStatus = client.status === 'ativo' ? 'pausado' : 'ativo';
     await base44.entities.Client.update(id, { status: newStatus });
     setClient({ ...client, status: newStatus });
+  };
+
+  const openEdit = () => { setEditName(client.name); setEditOpen(true); };
+
+  const handleSaveEdit = async () => {
+    try {
+      await base44.entities.Client.update(id, { name: editName });
+      setClient({ ...client, name: editName });
+      setEditOpen(false);
+      toast({ title: 'Cliente atualizado' });
+    } catch (e) {
+      toast({ title: 'Erro', description: e.message, variant: 'destructive' });
+    }
   };
 
   const handleDelete = async () => {
@@ -77,7 +95,10 @@ export default function ClientLayout() {
       <div className="flex items-center justify-between mb-6 flex-wrap gap-4">
         <div className="flex items-center gap-4">
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">{client.name}</h1>
+            <div className="flex items-center gap-3">
+              <h1 className="text-2xl font-bold tracking-tight">{client.name}</h1>
+              <Button variant="ghost" size="sm" onClick={openEdit}><Pencil className="w-4 h-4" /></Button>
+            </div>
             {client.email && <p className="text-sm text-muted-foreground">{client.email}</p>}
           </div>
           <div className="flex items-center gap-2">
@@ -105,6 +126,20 @@ export default function ClientLayout() {
           </AlertDialog>
         )}
       </div>
+
+      <Dialog open={editOpen} onOpenChange={setEditOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Editar Cliente</DialogTitle></DialogHeader>
+          <div className="py-4 space-y-2">
+            <Label>Nome do Cliente</Label>
+            <Input value={editName} onChange={(e) => setEditName(e.target.value)} />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditOpen(false)}>Cancelar</Button>
+            <Button onClick={handleSaveEdit}>Salvar</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <div className="flex gap-1 mb-6 border-b overflow-x-auto">
         {subNav.map(item => (

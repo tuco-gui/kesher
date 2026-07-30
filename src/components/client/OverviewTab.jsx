@@ -4,7 +4,6 @@ import { base44 } from '@/api/base44Client';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Star, MapPin, Instagram, Facebook, MessageCircle, Music, Youtube } from 'lucide-react';
-import ReviewsTable from '@/components/business/ReviewsTable';
 
 const channelIcons = { google_business: MapPin, instagram: Instagram, facebook_page: Facebook, messenger: MessageCircle, tiktok: Music, whatsapp: MessageCircle, youtube: Youtube };
 const typeLabel = (t) => ({ google_business: 'Google Meu Negócio', instagram: 'Instagram', facebook_page: 'Facebook', messenger: 'Messenger', tiktok: 'TikTok', whatsapp: 'WhatsApp', youtube: 'YouTube' }[t] || t);
@@ -73,12 +72,6 @@ export default function OverviewTab({ clientId }) {
               </Link>
             );
           })}
-        </div>
-      </div>
-      <div>
-        <h2 className="font-semibold text-lg mb-4">Avaliações Recentes</h2>
-        <div className="bg-card border rounded-xl p-6">
-          {reviews.length === 0 ? <p className="text-sm text-muted-foreground text-center py-8">Nenhuma avaliação recebida.</p> : <ReviewsTable reviews={reviews.slice(0, 10)} />}
         </div>
       </div>
     </div>

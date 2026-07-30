@@ -1,13 +1,12 @@
 import { useState } from 'react';
 import { Outlet, Link, useLocation } from 'react-router-dom';
-import { Home, Users, BarChart3, MessageSquare, MessageCircle, Menu, X, Plug, UserCog, Settings } from 'lucide-react';
+import { Home, Users, BarChart3, MessageCircle, Menu, X, Plug, UserCog, Settings } from 'lucide-react';
 import { useAuth } from '@/lib/AuthContext';
 
 const baseNavItems = [
   { label: "Início", path: "/", icon: Home },
   { label: "Clientes", path: "/clients", icon: Users },
   { label: "Relatórios", path: "/dashboard", icon: BarChart3 },
-  { label: "Avaliações", path: "/avaliacoes", icon: MessageSquare },
 ];
 
 const adminNavItems = [
