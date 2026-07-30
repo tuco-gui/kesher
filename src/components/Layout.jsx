@@ -10,7 +10,7 @@ const baseNavItems = [
 ];
 
 const adminNavItems = [
-  { label: "Usuários", path: "/usuarios", icon: UserCog },
+  { label: "Usuários", path: "/users", icon: UserCog },
   { label: "Configurações", path: "/settings", icon: Settings },
 ];
 
@@ -31,7 +31,7 @@ export default function Layout() {
             <MessageCircle className="w-5 h-5 text-sidebar-foreground" />
           </div>
           <div>
-            <h1 className="font-bold text-sm leading-tight text-sidebar-foreground">Review Manager</h1>
+            <h1 className="font-bold text-sm leading-tight text-sidebar-foreground">ReviewFlow Pro</h1>
             <p className="text-xs text-sidebar-foreground/50">Auto-Reply</p>
           </div>
         </div>
@@ -69,7 +69,7 @@ export default function Layout() {
       <header className="md:hidden fixed top-0 left-0 right-0 h-14 bg-sidebar text-sidebar-foreground z-50 flex items-center justify-between px-4">
         <div className="flex items-center gap-2">
           <MessageCircle className="w-5 h-5" />
-          <span className="font-bold text-sm">Review Manager</span>
+          <span className="font-bold text-sm">ReviewFlow Pro</span>
         </div>
         <button onClick={() => setMobileOpen(!mobileOpen)} className="p-1">
           {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}

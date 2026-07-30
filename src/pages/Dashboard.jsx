@@ -1,84 +1,129 @@
 import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
-import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Plus } from 'lucide-react';
-import ClientCard from '@/components/client/ClientCard';
-import ClientFormDialog from '@/components/client/ClientFormDialog';
+import StatusBadge from '@/components/business/StatusBadge';
+import { useToast } from '@/components/ui/use-toast';
+
+const channelTypeLabel = (t) => ({ google_business: 'Google', instagram: 'Instagram', facebook_page: 'Facebook', messenger: 'Messenger', tiktok: 'TikTok', whatsapp: 'WhatsApp', youtube: 'YouTube' }[t] || t);
 
 export default function Dashboard() {
+  const navigate = useNavigate();
   const { user } = useAuth();
+  const { toast } = useToast();
   const isAdmin = user?.role === 'admin';
   const [clients, setClients] = useState([]);
   const [channels, setChannels] = useState([]);
-  const [reviews, setReviews] = useState([]);
   const [loading, setLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [form, setForm] = useState({ name: '', email: '', phone: '', language: 'pt-BR', status: 'ativo' });
 
-  const loadData = async () => {
+  const load = async () => {
     setLoading(true);
     try {
-      let cl = await base44.entities.Client.list('-created_date', 200);
-      if (!cl || cl.length === 0) {
-        try { cl = await base44.entities.Client.filter({}); } catch (e) { cl = []; }
-      }
-      if (!cl || cl.length === 0) {
-        try {
-          const response = await fetch('https://solene-41f1f609.base44.app/functions/getActiveClients', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({})
-          });
-          const data = await response.json();
-          cl = data.clients || [];
-        } catch (e) { cl = []; }
-      }
-      const [ch, rev] = await Promise.all([
+      const [cls, chs] = await Promise.all([
+        base44.entities.Client.list('-created_date', 200),
         base44.entities.Channel.list('-created_date', 200),
-        base44.entities.Review.list('-created_date', 200),
       ]);
-      const filtered = isAdmin ? cl : cl.filter(c => c.assigned_user_id === user?.id);
-      setClients(filtered);
-      setChannels(ch);
-      setReviews(rev);
+      setClients(isAdmin ? cls : cls.filter(c => c.assigned_user_id === user?.id));
+      setChannels(chs);
     } catch (e) { console.error(e); }
     setLoading(false);
   };
 
-  useEffect(() => { if (user) loadData(); }, [user]);
+  useEffect(() => { load(); }, [user]);
 
-  const getChannelsForClient = (clientId) => channels.filter(ch => ch.client_id === clientId);
-  const getReviewCount = (clientId) => reviews.filter(r => r.client_id === clientId).length;
+  const channelsFor = (clientId) => channels.filter(ch => ch.client_id === clientId);
+
+  const handleCreate = async () => {
+    if (!form.name.trim()) return;
+    try {
+      await base44.entities.Client.create({
+        name: form.name.trim(),
+        email: form.email.trim(),
+        phone: form.phone.trim(),
+        language: form.language,
+        status: form.status,
+      });
+      toast({ title: 'Cliente criado' });
+      setForm({ name: '', email: '', phone: '', language: 'pt-BR', status: 'ativo' });
+      setDialogOpen(false);
+      load();
+    } catch (e) {
+      toast({ title: 'Erro', description: e.message, variant: 'destructive' });
+    }
+  };
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-8">
+      <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Clientes</h1>
           <p className="text-muted-foreground mt-1">Gerencie seus clientes e canais</p>
         </div>
-        {isAdmin && <Button onClick={() => setDialogOpen(true)}>
-          <Plus className="w-4 h-4 mr-2" /> Novo Cliente
-        </Button>}
+        {isAdmin && <Button onClick={() => setDialogOpen(true)}><Plus className="w-4 h-4 mr-2" /> Novo Cliente</Button>}
       </div>
 
       {loading ? (
-        <div className="py-12 text-center text-muted-foreground">Carregando clientes...</div>
+        <div className="py-12 text-center text-muted-foreground">Carregando...</div>
       ) : clients.length === 0 ? (
-        <Card className="p-12 text-center text-muted-foreground">
-          <p>Nenhum cliente {isAdmin ? 'cadastrado' : 'atribuído a você'}.</p>
-          {isAdmin && <p className="text-sm mt-1">Clique em "Novo Cliente" para começar.</p>}
-        </Card>
+        <Card className="p-12 text-center text-muted-foreground">Nenhum cliente disponível.</Card>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {clients.map(c => (
-            <ClientCard key={c.id} client={c} channels={getChannelsForClient(c.id)} reviewCount={getReviewCount(c.id)} />
-          ))}
+          {clients.map(c => {
+            const chs = channelsFor(c.id);
+            return (
+              <Card key={c.id} className="p-5 hover:shadow-md transition-shadow cursor-pointer" onClick={() => navigate(`/client/${c.id}`)}>
+                <div className="flex items-start justify-between mb-3">
+                  <h3 className="font-semibold pr-2">{c.name}</h3>
+                  <StatusBadge status={c.status} />
+                </div>
+                <div className="flex flex-wrap gap-1.5 min-h-[24px]">
+                  {chs.length > 0 ? chs.map(ch => (
+                    <span key={ch.id} className="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-medium bg-primary/10 text-primary">{ch.channel_name || channelTypeLabel(ch.channel_type)}</span>
+                  )) : <span className="text-xs text-muted-foreground">Sem canais conectados</span>}
+                </div>
+              </Card>
+            );
+          })}
         </div>
       )}
 
-      <ClientFormDialog open={dialogOpen} onOpenChange={setDialogOpen} onSaved={loadData} />
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Novo Cliente</DialogTitle></DialogHeader>
+          <div className="space-y-4 py-4">
+            <div><Label>Nome do Cliente</Label><Input value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="Nome do negócio" /></div>
+            <div><Label>Email</Label><Input type="email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} /></div>
+            <div><Label>Telefone</Label><Input value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} /></div>
+            <div>
+              <Label>Idioma</Label>
+              <Select value={form.language} onValueChange={v => setForm({ ...form, language: v })}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent><SelectItem value="pt-BR">Português (BR)</SelectItem><SelectItem value="en">English</SelectItem></SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label>Status</Label>
+              <Select value={form.status} onValueChange={v => setForm({ ...form, status: v })}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent><SelectItem value="ativo">Ativo</SelectItem><SelectItem value="pausado">Pausado</SelectItem><SelectItem value="inativo">Inativo</SelectItem></SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDialogOpen(false)}>Cancelar</Button>
+            <Button onClick={handleCreate} disabled={!form.name.trim()}>Criar</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

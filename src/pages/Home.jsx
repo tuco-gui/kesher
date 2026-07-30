@@ -1,29 +1,60 @@
+import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
+import { base44 } from '@/api/base44Client';
 import { Card } from '@/components/ui/card';
-import { Users, Plug, BarChart3, Settings } from 'lucide-react';
-
-const cards = [
-  { label: 'Clientes', desc: 'Gerencie seus clientes e canais', to: '/clients', icon: Users, accent: 'bg-primary' },
-  { label: 'Integrações', desc: 'Configurações globais de API', to: '/integrations', icon: Plug, accent: 'bg-blue-600' },
-  { label: 'Relatórios', desc: 'Métricas e avaliações', to: '/dashboard', icon: BarChart3, accent: 'bg-emerald-600' },
-  { label: 'Configurações', desc: 'Preferências da conta', to: '/settings', icon: Settings, accent: 'bg-slate-600' },
-];
+import { Button } from '@/components/ui/button';
+import { Users, Radio, Star, ArrowRight } from 'lucide-react';
 
 export default function Home() {
+  const [stats, setStats] = useState({ clients: 0, channels: 0, reviews: 0 });
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const [clients, channels, reviews] = await Promise.all([
+          base44.entities.Client.list(),
+          base44.entities.Channel.list(),
+          base44.entities.Review.list(),
+        ]);
+        setStats({
+          clients: clients.length,
+          channels: channels.filter(c => c.status === 'ativo').length,
+          reviews: reviews.length,
+        });
+      } catch (e) { console.error(e); }
+      setLoading(false);
+    })();
+  }, []);
+
+  const cards = [
+    { label: 'Total de Clientes', value: stats.clients, icon: Users, accent: 'bg-primary' },
+    { label: 'Canais Conectados', value: stats.channels, icon: Radio, accent: 'bg-blue-600' },
+    { label: 'Total de Avaliações', value: stats.reviews, icon: Star, accent: 'bg-emerald-600' },
+  ];
+
   return (
     <div>
-      <h1 className="text-2xl font-bold tracking-tight mb-1">Painel</h1>
-      <p className="text-muted-foreground mb-8">Bem-vindo ao Review Manager</p>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <h1 className="text-3xl font-bold tracking-tight mb-1">ReviewFlow Pro</h1>
+      <p className="text-muted-foreground mb-8">Gerencie avaliações e respostas automáticas dos seus clientes</p>
+
+      <div className="grid gap-4 sm:grid-cols-3 mb-8">
         {cards.map(c => (
-          <Link key={c.to} to={c.to}>
-            <Card className="p-6 hover:shadow-md transition-shadow cursor-pointer h-full">
-              <div className={`p-3 rounded-xl ${c.accent} w-fit mb-4`}><c.icon className="w-6 h-6 text-white" /></div>
-              <h3 className="font-semibold text-lg">{c.label}</h3>
-              <p className="text-sm text-muted-foreground mt-1">{c.desc}</p>
-            </Card>
-          </Link>
+          <Card key={c.label} className="p-6">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium text-muted-foreground">{c.label}</p>
+                <p className="text-3xl font-bold mt-1">{loading ? '...' : c.value}</p>
+              </div>
+              <div className={`p-3 rounded-xl ${c.accent}`}><c.icon className="w-6 h-6 text-white" /></div>
+            </div>
+          </Card>
         ))}
+      </div>
+
+      <div className="flex gap-3">
+        <Button asChild><Link to="/clients">Ver Clientes <ArrowRight className="w-4 h-4 ml-2" /></Link></Button>
+        <Button asChild variant="outline"><Link to="/dashboard">Ver Relatórios</Link></Button>
       </div>
     </div>
   );

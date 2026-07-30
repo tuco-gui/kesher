@@ -10,17 +10,10 @@ import Layout from '@/components/Layout';
 import Home from '@/pages/Home';
 import Dashboard from '@/pages/Dashboard';
 import Reports from '@/pages/Reports';
-import Integracoes from '@/pages/Integracoes';
 import Usuarios from '@/pages/Usuarios';
 import Settings from '@/pages/Settings';
-import Avaliacoes from '@/pages/Avaliacoes';
-import NewReview from '@/pages/NewReview';
-import ClientLayout from '@/components/client/ClientLayout';
-import ClientOverview from '@/pages/ClientOverview';
-import ClientChannels from '@/pages/ClientChannels';
+import ClientDetail from '@/pages/ClientDetail';
 import ChannelDetail from '@/pages/ChannelDetail';
-import ClientIntegrations from '@/pages/ClientIntegrations';
-import ClientAutomations from '@/pages/ClientAutomations';
 
 const AuthenticatedApp = () => {
   const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin } = useAuth();
@@ -48,18 +41,10 @@ const AuthenticatedApp = () => {
         <Route path="/" element={<Home />} />
         <Route path="/clients" element={<Dashboard />} />
         <Route path="/dashboard" element={<Reports />} />
-        <Route path="/integrations" element={<Integracoes />} />
+        <Route path="/users" element={<Usuarios />} />
         <Route path="/settings" element={<Settings />} />
-        <Route path="/usuarios" element={<Usuarios />} />
-        <Route path="/avaliacoes" element={<Avaliacoes />} />
-        <Route path="/client/:id" element={<ClientLayout />}>
-          <Route index element={<ClientOverview />} />
-          <Route path="channels" element={<ClientChannels />} />
-          <Route path="channels/:channelId" element={<ChannelDetail />} />
-          <Route path="integrations" element={<ClientIntegrations />} />
-          <Route path="automations" element={<ClientAutomations />} />
-        </Route>
-        <Route path="/client/:id/reviews/new" element={<NewReview />} />
+        <Route path="/client/:id" element={<ClientDetail />} />
+        <Route path="/client/:id/channels/:channelId" element={<ChannelDetail />} />
       </Route>
       <Route path="*" element={<PageNotFound />} />
     </Routes>
