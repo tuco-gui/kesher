@@ -6,7 +6,7 @@ import { Switch } from '@/components/ui/switch';
 import { Plus, Trash2, Send } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 
-export default function NotificationsTab({ business, update }) {
+export default function NotificationsTab({ business, update, isAdmin }) {
   const [sending, setSending] = useState(false);
   const [sendResult, setSendResult] = useState(null);
 
@@ -69,7 +69,7 @@ export default function NotificationsTab({ business, update }) {
         />
       </div>
 
-      <div className="space-y-4 border-t pt-6">
+      {isAdmin && <div className="space-y-4 border-t pt-6">
         <h3 className="font-semibold text-base">Configurações da Evolution API</h3>
         <div>
           <Label>Evolution API URL</Label>
@@ -87,7 +87,7 @@ export default function NotificationsTab({ business, update }) {
             placeholder="Guilherme014"
           />
         </div>
-      </div>
+      </div>}
 
       <div className="border-t pt-6">
         <Button onClick={handleSendTest} disabled={sending || numbers.filter(n => n.trim()).length === 0}>

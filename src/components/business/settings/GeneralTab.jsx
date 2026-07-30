@@ -2,7 +2,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
-export default function GeneralTab({ business, update }) {
+export default function GeneralTab({ business, update, isAdmin }) {
   return (
     <div className="grid gap-6 md:grid-cols-2 max-w-3xl py-6">
       <div>
@@ -24,10 +24,10 @@ export default function GeneralTab({ business, update }) {
         <Label>Google Location ID</Label>
         <Input value={business.google_location_id || ''} onChange={(e) => update('google_location_id', e.target.value)} placeholder="ChIJ..." />
       </div>
-      <div>
+      {isAdmin && <div>
         <Label>Zernio Account ID</Label>
         <Input value={business.zernio_account_id || ''} onChange={(e) => update('zernio_account_id', e.target.value)} placeholder="zrn_..." />
-      </div>
+      </div>}
       <div>
         <Label>Email do Proprietário</Label>
         <Input type="email" value={business.owner_email || ''} onChange={(e) => update('owner_email', e.target.value)} placeholder="contato@exemplo.com" />

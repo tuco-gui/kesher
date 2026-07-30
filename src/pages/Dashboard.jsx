@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
+import { useAuth } from '@/lib/AuthContext';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Building2, CheckCircle, Clock, Star, Plus, Settings, Eye } from 'lucide-react';
@@ -9,6 +10,8 @@ import StatCard from '@/components/business/StatCard';
 import BusinessFormDialog from '@/components/business/BusinessFormDialog';
 
 export default function Dashboard() {
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'admin';
   const [businesses, setBusinesses] = useState([]);
   const [reviews, setReviews] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -21,7 +24,7 @@ export default function Dashboard() {
         base44.entities.BusinessProfile.list('-created_date', 200),
         base44.entities.Review.list('-created_date', 200),
       ]);
-      setBusinesses(biz);
+      setBusinesses(isAdmin ? biz : biz.filter(b => b.assigned_user_id === user?.id));
       setReviews(rev);
     } catch (e) {
       console.error(e);
@@ -29,7 +32,7 @@ export default function Dashboard() {
     setLoading(false);
   };
 
-  useEffect(() => { loadData(); }, []);
+  useEffect(() => { if (user) loadData(); }, [user]);
 
   const activeCount = businesses.filter((b) => b.status === 'ativo').length;
   const respondedCount = reviews.filter((r) => r.response_status === 'posted' || r.response_status === 'generated').length;
@@ -59,17 +62,17 @@ export default function Dashboard() {
       <Card className="p-6">
         <div className="flex items-center justify-between mb-4">
           <h2 className="font-semibold text-lg">Negócios</h2>
-          <Button onClick={() => setDialogOpen(true)}>
+          {isAdmin && <Button onClick={() => setDialogOpen(true)}>
             <Plus className="w-4 h-4 mr-2" /> Novo Negócio
-          </Button>
+          </Button>}
         </div>
 
         {loading ? (
           <div className="py-12 text-center text-muted-foreground">Carregando negócios...</div>
         ) : businesses.length === 0 ? (
           <div className="py-12 text-center text-muted-foreground">
-            <p>Nenhum negócio cadastrado.</p>
-            <p className="text-sm mt-1">Clique em "Novo Negócio" para começar.</p>
+            <p>Nenhum negócio {isAdmin ? 'cadastrado' : 'atribuído a você'}.</p>
+            {isAdmin && <p className="text-sm mt-1">Clique em "Novo Negócio" para começar.</p>}
           </div>
         ) : (
           <div className="overflow-x-auto">

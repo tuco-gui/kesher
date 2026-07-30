@@ -1,16 +1,25 @@
 import { useState } from 'react';
 import { Outlet, Link, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Building2, MessageSquare, MessageCircle, Menu, X } from 'lucide-react';
+import { LayoutDashboard, Building2, MessageSquare, MessageCircle, Menu, X, Plug, Users } from 'lucide-react';
+import { useAuth } from '@/lib/AuthContext';
 
-const navItems = [
+const baseNavItems = [
   { label: "Dashboard", path: "/", icon: LayoutDashboard },
   { label: "Negócios", path: "/negocios", icon: Building2 },
   { label: "Avaliações", path: "/avaliacoes", icon: MessageSquare },
 ];
 
+const adminNavItems = [
+  { label: "Integrações", path: "/integracoes", icon: Plug },
+  { label: "Usuários", path: "/usuarios", icon: Users },
+];
+
 export default function Layout() {
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'admin';
+  const navItems = isAdmin ? [...baseNavItems, ...adminNavItems] : baseNavItems;
 
   const isActive = (path) => path === "/" ? location.pathname === "/" : location.pathname.startsWith(path);
 

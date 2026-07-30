@@ -90,6 +90,10 @@
     "owner_email": {
       "type": "string",
       "title": "Email do Propriet\u00e1rio"
+    },
+    "assigned_user_id": {
+      "type": "string",
+      "title": "Usu\u00e1rio Atribuido"
     }
   },
   "required": [

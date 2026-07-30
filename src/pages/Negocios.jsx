@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
+import { useAuth } from '@/lib/AuthContext';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Plus, Settings, Star, Trash2 } from 'lucide-react';
@@ -10,6 +11,8 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 import { useToast } from '@/components/ui/use-toast';
 
 export default function Negocios() {
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'admin';
   const [businesses, setBusinesses] = useState([]);
   const [loading, setLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -21,14 +24,14 @@ export default function Negocios() {
     setLoading(true);
     try {
       const biz = await base44.entities.BusinessProfile.list('-created_date', 200);
-      setBusinesses(biz);
+      setBusinesses(isAdmin ? biz : biz.filter(b => b.assigned_user_id === user?.id));
     } catch (e) {
       console.error(e);
     }
     setLoading(false);
   };
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => { if (user) load(); }, [user]);
 
   const handleDelete = async () => {
     if (!deleteTarget) return;
@@ -52,17 +55,17 @@ export default function Negocios() {
           <h1 className="text-2xl font-bold tracking-tight">Negócios</h1>
           <p className="text-muted-foreground mt-1">Gerencie todos os negócios cadastrados</p>
         </div>
-        <Button onClick={() => setDialogOpen(true)}>
+        {isAdmin && <Button onClick={() => setDialogOpen(true)}>
           <Plus className="w-4 h-4 mr-2" /> Novo Negócio
-        </Button>
+        </Button>}
       </div>
 
       {loading ? (
         <div className="py-12 text-center text-muted-foreground">Carregando...</div>
       ) : businesses.length === 0 ? (
         <Card className="p-12 text-center text-muted-foreground">
-          <p>Nenhum negócio cadastrado.</p>
-          <p className="text-sm mt-1">Clique em "Novo Negócio" para começar.</p>
+          <p>Nenhum negócio {isAdmin ? 'cadastrado' : 'atribuído a você'}.</p>
+          {isAdmin && <p className="text-sm mt-1">Clique em "Novo Negócio" para começar.</p>}
         </Card>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -88,9 +91,9 @@ export default function Negocios() {
                     <Star className="w-3.5 h-3.5" />
                   </Link>
                 </Button>
-                <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={() => setDeleteTarget(b)}>
+                {isAdmin && <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={() => setDeleteTarget(b)}>
                   <Trash2 className="w-3.5 h-3.5" />
-                </Button>
+                </Button>}
               </div>
             </Card>
           ))}

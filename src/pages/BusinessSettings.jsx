@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
+import { useAuth } from '@/lib/AuthContext';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -16,6 +17,8 @@ export default function BusinessSettings() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'admin';
   const [business, setBusiness] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -31,13 +34,17 @@ export default function BusinessSettings() {
     (async () => {
       try {
         const biz = await base44.entities.BusinessProfile.get(id);
+        if (!isAdmin && biz.assigned_user_id !== user?.id) {
+          navigate('/');
+          return;
+        }
         setBusiness(biz);
       } catch (e) {
         console.error(e);
       }
       setLoading(false);
     })();
-  }, [id]);
+  }, [id, isAdmin, user, navigate]);
 
   const update = (field, value) => setBusiness((prev) => ({ ...prev, [field]: value }));
 
@@ -90,7 +97,7 @@ export default function BusinessSettings() {
           </div>
         </div>
         <div className="flex gap-2 sm:shrink-0">
-          <AlertDialog>
+          {isAdmin && <AlertDialog>
             <AlertDialogTrigger asChild>
               <Button variant="destructive" size="icon">
                 <Trash2 className="w-4 h-4" />
@@ -108,7 +115,7 @@ export default function BusinessSettings() {
                 <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">Excluir</AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>
-          </AlertDialog>
+          </AlertDialog>}
           <Button onClick={handleSave} disabled={saving}>
             <Save className="w-4 h-4 mr-2" /> {saving ? 'Salvando...' : 'Salvar Configurações'}
           </Button>
@@ -124,10 +131,10 @@ export default function BusinessSettings() {
             <TabsTrigger value="notificacoes">Notificações</TabsTrigger>
             <TabsTrigger value="avaliacoes">Avaliações</TabsTrigger>
           </TabsList>
-          <TabsContent value="geral"><GeneralTab business={business} update={update} /></TabsContent>
+          <TabsContent value="geral"><GeneralTab business={business} update={update} isAdmin={isAdmin} /></TabsContent>
           <TabsContent value="positivos"><TemplatesTab business={business} update={update} sentiment="positive" /></TabsContent>
           <TabsContent value="negativos"><TemplatesTab business={business} update={update} sentiment="negative" /></TabsContent>
-          <TabsContent value="notificacoes"><NotificationsTab business={business} update={update} /></TabsContent>
+          <TabsContent value="notificacoes"><NotificationsTab business={business} update={update} isAdmin={isAdmin} /></TabsContent>
           <TabsContent value="avaliacoes"><ReviewsTab businessId={id} /></TabsContent>
         </Tabs>
       </Card>

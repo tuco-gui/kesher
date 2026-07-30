@@ -12,6 +12,8 @@ import Negocios from '@/pages/Negocios';
 import Avaliacoes from '@/pages/Avaliacoes';
 import BusinessSettings from '@/pages/BusinessSettings';
 import NewReview from '@/pages/NewReview';
+import Integracoes from '@/pages/Integracoes';
+import Usuarios from '@/pages/Usuarios';
 
 const AuthenticatedApp = () => {
   const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin } = useAuth();
@@ -45,6 +47,8 @@ const AuthenticatedApp = () => {
         <Route path="/avaliacoes" element={<Avaliacoes />} />
         <Route path="/business/:id/settings" element={<BusinessSettings />} />
         <Route path="/business/:id/reviews/new" element={<NewReview />} />
+        <Route path="/integracoes" element={<Integracoes />} />
+        <Route path="/usuarios" element={<Usuarios />} />
       </Route>
       <Route path="*" element={<PageNotFound />} />
     </Routes>

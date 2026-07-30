@@ -1,0 +1,15 @@
+{
+  "name": "AppSettings",
+  "type": "object",
+  "properties": {
+    "zernio_api_token": {
+      "type": "string",
+      "title": "Zernio API Token"
+    },
+    "evolution_api_key": {
+      "type": "string",
+      "title": "Evolution API Key"
+    }
+  },
+  "required": []
+}
