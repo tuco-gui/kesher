@@ -1,0 +1,49 @@
+{
+  "name": "Channel",
+  "type": "object",
+  "properties": {
+    "client_id": {
+      "type": "string",
+      "title": "Cliente ID"
+    },
+    "channel_type": {
+      "type": "string",
+      "enum": [
+        "google_business",
+        "instagram",
+        "facebook_page",
+        "messenger",
+        "tiktok",
+        "whatsapp",
+        "youtube"
+      ],
+      "title": "Tipo de Canal"
+    },
+    "channel_name": {
+      "type": "string",
+      "title": "Nome do Canal"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "ativo",
+        "pausado",
+        "inativo"
+      ],
+      "default": "ativo",
+      "title": "Status"
+    },
+    "config": {
+      "type": "object",
+      "title": "Configura\u00e7\u00f5es"
+    },
+    "connected_at": {
+      "type": "string",
+      "title": "Conectado Em"
+    }
+  },
+  "required": [
+    "client_id",
+    "channel_type"
+  ]
+}

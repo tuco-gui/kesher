@@ -1,0 +1,44 @@
+{
+  "name": "Client",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "title": "Nome do Cliente"
+    },
+    "email": {
+      "type": "string",
+      "title": "Email"
+    },
+    "phone": {
+      "type": "string",
+      "title": "Telefone"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "ativo",
+        "pausado",
+        "inativo"
+      ],
+      "default": "ativo",
+      "title": "Status"
+    },
+    "assigned_user_id": {
+      "type": "string",
+      "title": "Usu\u00e1rio Atribu\u00eddo"
+    },
+    "owner_email": {
+      "type": "string",
+      "title": "Email do Propriet\u00e1rio"
+    },
+    "language": {
+      "type": "string",
+      "default": "pt-BR",
+      "title": "Idioma"
+    }
+  },
+  "required": [
+    "name"
+  ]
+}

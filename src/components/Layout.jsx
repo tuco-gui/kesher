@@ -1,11 +1,10 @@
 import { useState } from 'react';
 import { Outlet, Link, useLocation } from 'react-router-dom';
-import { LayoutDashboard, Building2, MessageSquare, MessageCircle, Menu, X, Plug, Users } from 'lucide-react';
+import { LayoutDashboard, MessageSquare, MessageCircle, Menu, X, Plug, Users } from 'lucide-react';
 import { useAuth } from '@/lib/AuthContext';
 
 const baseNavItems = [
   { label: "Dashboard", path: "/", icon: LayoutDashboard },
-  { label: "Negócios", path: "/negocios", icon: Building2 },
   { label: "Avaliações", path: "/avaliacoes", icon: MessageSquare },
 ];
 

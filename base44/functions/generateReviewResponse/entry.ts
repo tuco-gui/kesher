@@ -4,50 +4,60 @@ export default async function(req) {
   try {
     const base44 = createClientFromRequest(req);
     const body = await req.json();
-    const { business_id, google_review_id, rating, reviewer_name, comment } = body;
+    const { client_id, channel_id, google_review_id, rating, reviewer_name, comment } = body;
 
-    if (!business_id || rating === undefined) {
-      return Response.json({ error: 'business_id and rating are required' }, { status: 400 });
+    if (!client_id || rating === undefined) {
+      return Response.json({ error: 'client_id and rating are required' }, { status: 400 });
     }
 
-    const business = await base44.asServiceRole.entities.BusinessProfile.get(business_id);
-    if (!business) return Response.json({ error: 'Business not found' }, { status: 404 });
+    const client = await base44.asServiceRole.entities.Client.get(client_id);
+    if (!client) return Response.json({ error: 'Client not found' }, { status: 404 });
 
     const intRating = parseInt(rating);
     const sentiment = intRating >= 4 ? 'positive' : intRating === 3 ? 'neutral' : 'negative';
     const isPositive = sentiment !== 'negative';
 
-    const templates = isPositive ? (business.positive_templates || []) : (business.negative_templates || []);
+    // Find the auto_reply_review automation for this client
+    const automations = await base44.asServiceRole.entities.Automation.filter({ client_id });
+    const autoReplyAutomation = automations.find(a => a.automation_type === 'auto_reply_review');
+    if (!autoReplyAutomation) {
+      return Response.json({ error: 'No auto-reply automation configured for this client' }, { status: 400 });
+    }
+
+    const cfg = autoReplyAutomation.config || {};
+    const templates = isPositive ? (cfg.positive_templates || []) : (cfg.negative_templates || []);
     if (!templates.length) {
       return Response.json({ error: 'No templates configured for ' + sentiment + ' reviews' }, { status: 400 });
     }
 
     const lastIndex = isPositive
-      ? (business.last_used_positive_index || 0)
-      : (business.last_used_negative_index || 0);
+      ? (cfg.last_used_positive_index || 0)
+      : (cfg.last_used_negative_index || 0);
     const nextIndex = (lastIndex + 1) % templates.length;
     const template = templates[nextIndex];
 
     const responseText = template
       .replace(/\{nome_cliente\}/g, reviewer_name || '')
-      .replace(/\{nome_negocio\}/g, business.name || '')
+      .replace(/\{nome_negocio\}/g, client.name || '')
       .replace(/\{avaliacao\}/g, String(intRating));
 
-    const updateField = isPositive
-      ? { last_used_positive_index: nextIndex }
-      : { last_used_negative_index: nextIndex };
-    await base44.asServiceRole.entities.BusinessProfile.update(business_id, updateField);
+    // Update the automation's template index
+    const updateConfig = isPositive
+      ? { ...cfg, last_used_positive_index: nextIndex }
+      : { ...cfg, last_used_negative_index: nextIndex };
+    await base44.asServiceRole.entities.Automation.update(autoReplyAutomation.id, { config: updateConfig });
 
     const review = await base44.asServiceRole.entities.Review.create({
-      business_id,
-      business_name: business.name,
+      client_id,
+      channel_id: channel_id || '',
+      client_name: client.name,
       google_review_id: google_review_id || '',
       rating: intRating,
       reviewer_name: reviewer_name || '',
       comment: comment || '',
       generated_response: responseText,
       response_status: 'generated',
-      response_tone_used: business.response_tone || '',
+      response_tone_used: cfg.response_tone || '',
       auto_responded: true,
       needs_manual_review: false,
       user_notified: false,

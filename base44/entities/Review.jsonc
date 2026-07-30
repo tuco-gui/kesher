@@ -2,13 +2,17 @@
   "name": "Review",
   "type": "object",
   "properties": {
-    "business_id": {
+    "client_id": {
       "type": "string",
-      "title": "Business ID"
+      "title": "Cliente ID"
     },
-    "business_name": {
+    "channel_id": {
       "type": "string",
-      "title": "Nome do Neg\u00f3cio"
+      "title": "Canal ID"
+    },
+    "client_name": {
+      "type": "string",
+      "title": "Nome do Cliente"
     },
     "google_review_id": {
       "type": "string",
@@ -64,7 +68,7 @@
     }
   },
   "required": [
-    "business_id",
+    "client_id",
     "rating"
   ]
 }

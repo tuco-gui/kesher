@@ -1,0 +1,47 @@
+{
+  "name": "Automation",
+  "type": "object",
+  "properties": {
+    "client_id": {
+      "type": "string",
+      "title": "Cliente ID"
+    },
+    "channel_id": {
+      "type": "string",
+      "title": "Canal ID"
+    },
+    "automation_type": {
+      "type": "string",
+      "enum": [
+        "auto_reply_review",
+        "auto_reply_comment",
+        "keyword_trigger",
+        "dm_welcome",
+        "review_notification"
+      ],
+      "title": "Tipo de Automa\u00e7\u00e3o"
+    },
+    "name": {
+      "type": "string",
+      "title": "Nome"
+    },
+    "config": {
+      "type": "object",
+      "title": "Configura\u00e7\u00f5es"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "ativa",
+        "pausada"
+      ],
+      "default": "ativa",
+      "title": "Status"
+    }
+  },
+  "required": [
+    "client_id",
+    "channel_id",
+    "automation_type"
+  ]
+}

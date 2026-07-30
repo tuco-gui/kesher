@@ -41,7 +41,7 @@ export default function Usuarios() {
     try {
       const [u, b] = await Promise.all([
         base44.entities.User.list(),
-        base44.entities.BusinessProfile.list('-created_date', 200),
+        base44.entities.Client.list('-created_date', 200),
       ]);
       setUsers(u);
       setBusinesses(b);
@@ -63,7 +63,7 @@ export default function Usuarios() {
       const newUserId = result?.id || result?.user?.id || result?._id;
       if (role === 'user' && newUserId && selectedBusinesses.length > 0) {
         for (const bizId of selectedBusinesses) {
-          await base44.entities.BusinessProfile.update(bizId, { assigned_user_id: newUserId });
+          await base44.entities.Client.update(bizId, { assigned_user_id: newUserId });
         }
       }
       toast({ title: 'Convite enviado', description: `Email enviado para ${email.trim()}.` });
@@ -88,13 +88,13 @@ export default function Usuarios() {
       const currentAssigned = businesses.filter(b => b.assigned_user_id === editTarget.id).map(b => b.id);
       if (editRole === 'admin') {
         for (const id of currentAssigned) {
-          await base44.entities.BusinessProfile.update(id, { assigned_user_id: '' });
+          await base44.entities.Client.update(id, { assigned_user_id: '' });
         }
       } else {
         const toAssign = editBusinesses.filter(id => !currentAssigned.includes(id));
         const toUnassign = currentAssigned.filter(id => !editBusinesses.includes(id));
-        for (const id of toAssign) await base44.entities.BusinessProfile.update(id, { assigned_user_id: editTarget.id });
-        for (const id of toUnassign) await base44.entities.BusinessProfile.update(id, { assigned_user_id: '' });
+        for (const id of toAssign) await base44.entities.Client.update(id, { assigned_user_id: editTarget.id });
+        for (const id of toUnassign) await base44.entities.Client.update(id, { assigned_user_id: '' });
       }
       toast({ title: 'Usuário atualizado', description: 'Alterações salvas com sucesso.' });
       setEditTarget(null);
@@ -108,7 +108,7 @@ export default function Usuarios() {
     if (!deleteTarget) return;
     try {
       const assigned = businesses.filter(b => b.assigned_user_id === deleteTarget.id);
-      for (const b of assigned) await base44.entities.BusinessProfile.update(b.id, { assigned_user_id: '' });
+      for (const b of assigned) await base44.entities.Client.update(b.id, { assigned_user_id: '' });
       await base44.entities.User.delete(deleteTarget.id);
       toast({ title: 'Usuário excluído', description: `${deleteTarget.full_name || deleteTarget.email} foi removido.` });
       setDeleteTarget(null);
@@ -144,7 +144,7 @@ export default function Usuarios() {
                   <th className="pb-3 pr-4 font-medium">Nome</th>
                   <th className="pb-3 pr-4 font-medium">Email</th>
                   <th className="pb-3 pr-4 font-medium">Role</th>
-                  <th className="pb-3 pr-4 font-medium">Empresas</th>
+                  <th className="pb-3 pr-4 font-medium">Clientes</th>
                   <th className="pb-3 font-medium text-right">Ações</th>
                 </tr>
               </thead>
@@ -210,10 +210,10 @@ export default function Usuarios() {
             </div>
             {role === 'user' && (
               <div>
-                <Label className="mb-2 block">Empresas Atribuídas</Label>
+                <Label className="mb-2 block">Clientes Atribuídos</Label>
                 <div className="space-y-2 max-h-40 overflow-y-auto border rounded-lg p-3">
                   {businesses.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">Nenhum negócio cadastrado.</p>
+                    <p className="text-sm text-muted-foreground">Nenhum cliente cadastrado.</p>
                   ) : businesses.map((b) => (
                     <div key={b.id} className="flex items-center gap-2">
                       <Checkbox
@@ -262,10 +262,10 @@ export default function Usuarios() {
             </div>
             {editRole === 'user' && (
               <div>
-                <Label className="mb-2 block">Empresas Atribuídas</Label>
+                <Label className="mb-2 block">Clientes Atribuídos</Label>
                 <div className="space-y-2 max-h-40 overflow-y-auto border rounded-lg p-3">
                   {businesses.length === 0 ? (
-                    <p className="text-sm text-muted-foreground">Nenhum negócio cadastrado.</p>
+                    <p className="text-sm text-muted-foreground">Nenhum cliente cadastrado.</p>
                   ) : businesses.map((b) => (
                     <div key={b.id} className="flex items-center gap-2">
                       <Checkbox
@@ -295,7 +295,7 @@ export default function Usuarios() {
           <AlertDialogHeader>
             <AlertDialogTitle>Excluir usuário?</AlertDialogTitle>
             <AlertDialogDescription>
-              Esta ação não pode ser desfeita. O usuário "{deleteTarget?.full_name || deleteTarget?.email}" será removido. As empresas atribuídas serão desvinculadas.
+              Esta ação não pode ser desfeita. O usuário "{deleteTarget?.full_name || deleteTarget?.email}" será removido. Os clientes atribuídos serão desvinculados.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

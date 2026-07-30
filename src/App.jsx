@@ -8,9 +8,8 @@ import UserNotRegisteredError from '@/components/UserNotRegisteredError';
 import ScrollToTop from './components/ScrollToTop';
 import Layout from '@/components/Layout';
 import Dashboard from '@/pages/Dashboard';
-import Negocios from '@/pages/Negocios';
+import ClientDetail from '@/pages/ClientDetail';
 import Avaliacoes from '@/pages/Avaliacoes';
-import BusinessSettings from '@/pages/BusinessSettings';
 import NewReview from '@/pages/NewReview';
 import Integracoes from '@/pages/Integracoes';
 import Usuarios from '@/pages/Usuarios';
@@ -43,10 +42,9 @@ const AuthenticatedApp = () => {
     <Routes>
       <Route element={<Layout />}>
         <Route path="/" element={<Dashboard />} />
-        <Route path="/negocios" element={<Negocios />} />
+        <Route path="/client/:id" element={<ClientDetail />} />
+        <Route path="/client/:id/reviews/new" element={<NewReview />} />
         <Route path="/avaliacoes" element={<Avaliacoes />} />
-        <Route path="/business/:id/settings" element={<BusinessSettings />} />
-        <Route path="/business/:id/reviews/new" element={<NewReview />} />
         <Route path="/integracoes" element={<Integracoes />} />
         <Route path="/usuarios" element={<Usuarios />} />
       </Route>

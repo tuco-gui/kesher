@@ -1,0 +1,39 @@
+{
+  "name": "Integration",
+  "type": "object",
+  "properties": {
+    "client_id": {
+      "type": "string",
+      "title": "Cliente ID"
+    },
+    "integration_type": {
+      "type": "string",
+      "enum": [
+        "zernio",
+        "evolution",
+        "meta",
+        "tiktok",
+        "youtube"
+      ],
+      "title": "Tipo de Integra\u00e7\u00e3o"
+    },
+    "credentials": {
+      "type": "object",
+      "title": "Credenciais"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "conectado",
+        "erro",
+        "desconectado"
+      ],
+      "default": "conectado",
+      "title": "Status"
+    }
+  },
+  "required": [
+    "client_id",
+    "integration_type"
+  ]
+}

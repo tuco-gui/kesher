@@ -7,7 +7,7 @@ const statusConfig = {
   pending: { label: "Pendente", className: "bg-amber-50 text-amber-700 border border-amber-200" },
 };
 
-export default function ReviewsTable({ reviews, showBusiness = false }) {
+export default function ReviewsTable({ reviews, showClient = false, clientNameFn }) {
   if (!reviews.length) {
     return (
       <div className="py-16 text-center text-muted-foreground">
@@ -21,7 +21,7 @@ export default function ReviewsTable({ reviews, showBusiness = false }) {
       <table className="w-full">
         <thead>
           <tr className="border-b text-left text-sm text-muted-foreground">
-            {showBusiness && <th className="pb-3 pr-4 font-medium">Negócio</th>}
+            {showClient && <th className="pb-3 pr-4 font-medium">Cliente</th>}
             <th className="pb-3 pr-4 font-medium">Cliente</th>
             <th className="pb-3 pr-4 font-medium">Estrelas</th>
             <th className="pb-3 pr-4 font-medium">Comentário</th>
@@ -32,7 +32,7 @@ export default function ReviewsTable({ reviews, showBusiness = false }) {
         <tbody>
           {reviews.map((r) => (
             <tr key={r.id} className="border-b last:border-0 hover:bg-muted/30">
-              {showBusiness && <td className="py-3 pr-4 text-sm font-medium">{r.business_name || '—'}</td>}
+              {showClient && <td className="py-3 pr-4 text-sm font-medium">{clientNameFn ? clientNameFn(r.client_id) : (r.client_name || '—')}</td>}
               <td className="py-3 pr-4 text-sm font-medium">{r.reviewer_name || '—'}</td>
               <td className="py-3 pr-4"><StarRating rating={r.rating} /></td>
               <td className="py-3 pr-4 text-sm text-muted-foreground max-w-xs truncate">{r.comment || '—'}</td>

@@ -12,7 +12,8 @@ import StarRating from '@/components/business/StarRating';
 export default function NewReview() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const [business, setBusiness] = useState(null);
+  const [client, setClient] = useState(null);
+  const [channel, setChannel] = useState(null);
   const [rating, setRating] = useState(5);
   const [reviewerName, setReviewerName] = useState('');
   const [comment, setComment] = useState('');
@@ -22,11 +23,11 @@ export default function NewReview() {
   useEffect(() => {
     (async () => {
       try {
-        const biz = await base44.entities.BusinessProfile.get(id);
-        setBusiness(biz);
-      } catch (e) {
-        console.error(e);
-      }
+        const c = await base44.entities.Client.get(id);
+        setClient(c);
+        const chs = await base44.entities.Channel.filter({ client_id: id });
+        setChannel(chs.find(ch => ch.channel_type === 'google_business') || chs[0] || null);
+      } catch (e) { console.error(e); }
     })();
   }, [id]);
 
@@ -35,7 +36,8 @@ export default function NewReview() {
     setResult(null);
     try {
       const response = await base44.functions.invoke('generateReviewResponse', {
-        business_id: id,
+        client_id: id,
+        channel_id: channel?.id || '',
         google_review_id: 'manual-' + Date.now(),
         rating,
         reviewer_name: reviewerName,
@@ -50,13 +52,13 @@ export default function NewReview() {
 
   return (
     <div className="max-w-2xl">
-      <Button variant="ghost" onClick={() => navigate(`/business/${id}/settings`)} className="mb-4 -ml-2">
+      <Button variant="ghost" onClick={() => navigate(`/client/${id}`)} className="mb-4 -ml-2">
         <ArrowLeft className="w-4 h-4 mr-2" /> Voltar
       </Button>
 
       <h1 className="text-2xl font-bold tracking-tight mb-1">Nova Avaliação Manual</h1>
       <p className="text-muted-foreground mb-6">
-        Adicione uma avaliação de teste para gerar uma resposta automática{business ? ` para ${business.name}` : ''}.
+        Adicione uma avaliação de teste para gerar uma resposta automática{client ? ` para ${client.name}` : ''}.
       </p>
 
       <Card className="p-6 space-y-6">
@@ -70,12 +72,7 @@ export default function NewReview() {
         </div>
         <div>
           <Label>Comentário</Label>
-          <Textarea
-            value={comment}
-            onChange={(e) => setComment(e.target.value)}
-            rows={4}
-            placeholder="Ótimo atendimento, recomendo!"
-          />
+          <Textarea value={comment} onChange={(e) => setComment(e.target.value)} rows={4} placeholder="Ótimo atendimento, recomendo!" />
         </div>
         <Button onClick={handleGenerate} disabled={generating}>
           <Sparkles className="w-4 h-4 mr-2" /> {generating ? 'Gerando resposta...' : 'Gerar Resposta'}
