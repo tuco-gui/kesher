@@ -184,8 +184,7 @@ export default function AutomationsTab({ clientId, channels = [] }) {
                     </div>
                     <div>
                       <Label className="mb-2 block">Templates Negativos (3)</Label>
-                      {negative.map((t, i) => (<Textarea key={i} value={t} onChange={e => { const arr = [...negative]; arr[i] = e.target.value; setNegative(arr); }} rows={2} className="mb-2" placeholder={`Template negativo ${i + 1}...` />))}
-                    </div>
+                      {negative.map((t, i) => (<Textarea key={i} value={t} onChange={e => { const arr = [...negative]; arr[i] = e.target.value; setNegative(arr); }} rows={2} className="mb-2" placeholder={`Template negativo ${i + 1}...`} />))}                    </div>
                   </>
                 ) : (
                   <div>
