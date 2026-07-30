@@ -6,7 +6,6 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Switch } from '@/components/ui/switch';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Plus, Zap, Pause, Play, Pencil, MessageSquare, Bell } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
@@ -34,11 +33,11 @@ export default function AutomationsTab({ clientId, channels = [] }) {
   const [autoType, setAutoType] = useState('auto_reply_review');
   const [channelId, setChannelId] = useState('');
   const [autoName, setAutoName] = useState('');
+  const [templateMode, setTemplateMode] = useState('manual');
   const [positiveTemplates, setPositiveTemplates] = useState(['', '', '']);
   const [negativeTemplates, setNegativeTemplates] = useState(['', '', '']);
   const [responseTone, setResponseTone] = useState('profissional');
   const [notificationNumbers, setNotificationNumbers] = useState([]);
-  const [notifyOnNegative, setNotifyOnNegative] = useState(true);
   const [newNumber, setNewNumber] = useState('');
   const { toast } = useToast();
 
@@ -58,11 +57,11 @@ export default function AutomationsTab({ clientId, channels = [] }) {
     setAutoType('auto_reply_review');
     setChannelId(channels[0]?.id || '');
     setAutoName('');
+    setTemplateMode('manual');
     setPositiveTemplates(['', '', '']);
     setNegativeTemplates(['', '', '']);
     setResponseTone('profissional');
     setNotificationNumbers([]);
-    setNotifyOnNegative(true);
     setDialogOpen(true);
   };
 
@@ -72,25 +71,28 @@ export default function AutomationsTab({ clientId, channels = [] }) {
     setChannelId(auto.channel_id);
     setAutoName(auto.name || '');
     const cfg = auto.config || {};
+    setTemplateMode(cfg.mode || 'manual');
     setPositiveTemplates((cfg.positive_templates || ['', '', '']).slice(0, 3).concat(['', '', '']).slice(0, 3));
     setNegativeTemplates((cfg.negative_templates || ['', '', '']).slice(0, 3).concat(['', '', '']).slice(0, 3));
     setResponseTone(cfg.response_tone || 'profissional');
     setNotificationNumbers(cfg.notification_numbers || []);
-    setNotifyOnNegative(cfg.notify_on_negative !== false);
     setDialogOpen(true);
   };
 
   const handleSave = async () => {
     const config = {};
     if (autoType === 'auto_reply_review') {
-      config.positive_templates = positiveTemplates;
-      config.negative_templates = negativeTemplates;
-      config.response_tone = responseTone;
-      config.last_used_positive_index = editTarget?.config?.last_used_positive_index || 0;
-      config.last_used_negative_index = editTarget?.config?.last_used_negative_index || 0;
+      config.mode = templateMode;
+      if (templateMode === 'manual') {
+        config.positive_templates = positiveTemplates;
+        config.negative_templates = negativeTemplates;
+        config.last_used_positive_index = editTarget?.config?.last_used_positive_index || 0;
+        config.last_used_negative_index = editTarget?.config?.last_used_negative_index || 0;
+      } else {
+        config.response_tone = responseTone;
+      }
     } else if (autoType === 'review_notification') {
       config.notification_numbers = notificationNumbers;
-      config.notify_on_negative = notifyOnNegative;
     }
 
     try {
@@ -139,6 +141,7 @@ export default function AutomationsTab({ clientId, channels = [] }) {
           {automations.map(auto => {
             const cfg = autoTypes[auto.automation_type] || {};
             const Icon = cfg.icon || Zap;
+            const ch = channels.find(c => c.id === auto.channel_id);
             return (
               <Card key={auto.id} className="p-5">
                 <div className="flex items-start justify-between mb-3">
@@ -146,7 +149,7 @@ export default function AutomationsTab({ clientId, channels = [] }) {
                     <div className="p-2 bg-primary/10 rounded-lg"><Icon className="w-4 h-4 text-primary" /></div>
                     <div>
                       <h3 className="font-semibold text-sm">{auto.name}</h3>
-                      <p className="text-xs text-muted-foreground">{cfg.label || auto.automation_type}</p>
+                      <p className="text-xs text-muted-foreground">{cfg.label || auto.automation_type}{ch ? ` · ${ch.channel_name}` : ''}</p>
                     </div>
                   </div>
                   <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border ${auto.status === 'ativa' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-700 border-amber-200'}`}>
@@ -199,26 +202,45 @@ export default function AutomationsTab({ clientId, channels = [] }) {
             {autoType === 'auto_reply_review' && (
               <>
                 <div>
-                  <Label className="mb-2 block">Templates Positivos (3)</Label>
-                  {positiveTemplates.map((t, i) => (
-                    <Textarea key={i} value={t} onChange={(e) => { const arr = [...positiveTemplates]; arr[i] = e.target.value; setPositiveTemplates(arr); }} rows={2} className="mb-2" placeholder={`Template positivo ${i + 1}...`} />
-                  ))}
+                  <Label className="mb-2 block">Modo de Resposta</Label>
+                  <div className="flex gap-6">
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <input type="radio" name="templateMode" checked={templateMode === 'manual'} onChange={() => setTemplateMode('manual')} />
+                      <span className="text-sm">Templates Manuais</span>
+                    </label>
+                    <label className="flex items-center gap-2 cursor-pointer">
+                      <input type="radio" name="templateMode" checked={templateMode === 'ia'} onChange={() => setTemplateMode('ia')} />
+                      <span className="text-sm">Módulo de IA</span>
+                    </label>
+                  </div>
                 </div>
-                <div>
-                  <Label className="mb-2 block">Templates Negativos (3)</Label>
-                  {negativeTemplates.map((t, i) => (
-                    <Textarea key={i} value={t} onChange={(e) => { const arr = [...negativeTemplates]; arr[i] = e.target.value; setNegativeTemplates(arr); }} rows={2} className="mb-2" placeholder={`Template negativo ${i + 1}...`} />
-                  ))}
-                </div>
-                <div>
-                  <Label>Tom de Resposta</Label>
-                  <Select value={responseTone} onValueChange={setResponseTone}>
-                    <SelectTrigger><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      {toneOptions.map(o => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                </div>
+                {templateMode === 'manual' ? (
+                  <>
+                    <div>
+                      <Label className="mb-2 block">Templates Positivos (3)</Label>
+                      {positiveTemplates.map((t, i) => (
+                        <Textarea key={i} value={t} onChange={(e) => { const arr = [...positiveTemplates]; arr[i] = e.target.value; setPositiveTemplates(arr); }} rows={2} className="mb-2" placeholder={`Template positivo ${i + 1}...`} />
+                      ))}
+                    </div>
+                    <div>
+                      <Label className="mb-2 block">Templates Negativos (3)</Label>
+                      {negativeTemplates.map((t, i) => (
+                        <Textarea key={i} value={t} onChange={(e) => { const arr = [...negativeTemplates]; arr[i] = e.target.value; setNegativeTemplates(arr); }} rows={2} className="mb-2" placeholder={`Template negativo ${i + 1}...`} />
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <div>
+                    <Label>Tom de Resposta</Label>
+                    <Select value={responseTone} onValueChange={setResponseTone}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        {toneOptions.map(o => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
+                    <p className="text-xs text-muted-foreground mt-1">A IA gerará a resposta automaticamente com o tom selecionado.</p>
+                  </div>
+                )}
               </>
             )}
 
@@ -239,10 +261,7 @@ export default function AutomationsTab({ clientId, channels = [] }) {
                     ))}
                   </div>
                 </div>
-                <div className="flex items-center justify-between">
-                  <Label>Notificar apenas avaliações negativas</Label>
-                  <Switch checked={notifyOnNegative} onCheckedChange={setNotifyOnNegative} />
-                </div>
+                <p className="text-sm text-muted-foreground">Todas as avaliações serão notificadas por padrão.</p>
               </>
             )}
           </div>

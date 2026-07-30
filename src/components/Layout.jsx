@@ -1,16 +1,19 @@
 import { useState } from 'react';
 import { Outlet, Link, useLocation } from 'react-router-dom';
-import { LayoutDashboard, MessageSquare, MessageCircle, Menu, X, Plug, Users } from 'lucide-react';
+import { Home, Users, BarChart3, MessageSquare, MessageCircle, Menu, X, Plug, UserCog, Settings } from 'lucide-react';
 import { useAuth } from '@/lib/AuthContext';
 
 const baseNavItems = [
-  { label: "Dashboard", path: "/", icon: LayoutDashboard },
+  { label: "Início", path: "/", icon: Home },
+  { label: "Clientes", path: "/clients", icon: Users },
+  { label: "Relatórios", path: "/dashboard", icon: BarChart3 },
   { label: "Avaliações", path: "/avaliacoes", icon: MessageSquare },
 ];
 
 const adminNavItems = [
-  { label: "Integrações", path: "/integracoes", icon: Plug },
-  { label: "Usuários", path: "/usuarios", icon: Users },
+  { label: "Integrações", path: "/integrations", icon: Plug },
+  { label: "Usuários", path: "/usuarios", icon: UserCog },
+  { label: "Configurações", path: "/settings", icon: Settings },
 ];
 
 export default function Layout() {

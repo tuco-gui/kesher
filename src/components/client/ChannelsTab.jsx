@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -23,6 +24,7 @@ const typeLabel = (t) => channelTypes.find(c => c.value === t)?.label || t;
 const typeIcon = (t) => channelTypes.find(c => c.value === t)?.icon || MessageCircle;
 
 export default function ChannelsTab({ clientId }) {
+  const navigate = useNavigate();
   const [channels, setChannels] = useState([]);
   const [loading, setLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -142,7 +144,7 @@ export default function ChannelsTab({ clientId }) {
           {channels.map(ch => {
             const Icon = typeIcon(ch.channel_type);
             return (
-              <Card key={ch.id} className="p-5">
+              <Card key={ch.id} className="p-5 hover:shadow-md transition-shadow cursor-pointer" onClick={() => navigate(`/client/${clientId}/channels/${ch.id}`)}>
                 <div className="flex items-start justify-between mb-3">
                   <div className="flex items-center gap-2">
                     <div className="p-2 bg-primary/10 rounded-lg"><Icon className="w-4 h-4 text-primary" /></div>
@@ -157,10 +159,10 @@ export default function ChannelsTab({ clientId }) {
                 </div>
                 {ch.connected_at && <p className="text-xs text-muted-foreground mb-3">Conectado em {new Date(ch.connected_at).toLocaleDateString('pt-BR')}</p>}
                 <div className="flex gap-2">
-                  <Button variant="outline" size="sm" className="flex-1" onClick={() => toggleStatus(ch)}>
+                  <Button variant="outline" size="sm" className="flex-1" onClick={(e) => { e.stopPropagation(); toggleStatus(ch); }}>
                     {ch.status === 'ativo' ? <><Pause className="w-3.5 h-3.5 mr-1.5" /> Pausar</> : <><Play className="w-3.5 h-3.5 mr-1.5" /> Ativar</>}
                   </Button>
-                  <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={() => handleDisconnect(ch)}>
+                  <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={(e) => { e.stopPropagation(); handleDisconnect(ch); }}>
                     <Trash2 className="w-3.5 h-3.5" />
                   </Button>
                 </div>

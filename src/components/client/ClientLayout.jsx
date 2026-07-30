@@ -1,0 +1,124 @@
+import { useState, useEffect } from 'react';
+import { useParams, useNavigate, Outlet, Link, useLocation } from 'react-router-dom';
+import { base44 } from '@/api/base44Client';
+import { useAuth } from '@/lib/AuthContext';
+import { Button } from '@/components/ui/button';
+import { Switch } from '@/components/ui/switch';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
+import { ArrowLeft, Trash2, LayoutGrid, Radio, Plug, Zap } from 'lucide-react';
+import { useToast } from '@/components/ui/use-toast';
+
+const subNav = [
+  { label: 'Visão Geral', to: '', icon: LayoutGrid, end: true },
+  { label: 'Canais', to: 'channels', icon: Radio },
+  { label: 'Integrações', to: 'integrations', icon: Plug },
+  { label: 'Automações', to: 'automations', icon: Zap },
+];
+
+export default function ClientLayout() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { toast } = useToast();
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'admin';
+  const [client, setClient] = useState(null);
+  const [channels, setChannels] = useState([]);
+  const [loading, setLoading] = useState(true);
+
+  const load = async () => {
+    try {
+      const c = await base44.entities.Client.get(id);
+      if (!isAdmin && c.assigned_user_id !== user?.id) { navigate('/clients'); return; }
+      setClient(c);
+      const chs = await base44.entities.Channel.filter({ client_id: id });
+      setChannels(chs);
+    } catch (e) { console.error(e); }
+    setLoading(false);
+  };
+
+  useEffect(() => { load(); }, [id]);
+
+  const toggleStatus = async () => {
+    const newStatus = client.status === 'ativo' ? 'pausado' : 'ativo';
+    await base44.entities.Client.update(id, { status: newStatus });
+    setClient({ ...client, status: newStatus });
+  };
+
+  const handleDelete = async () => {
+    try {
+      await base44.entities.Review.deleteMany({ client_id: id });
+      await base44.entities.Channel.deleteMany({ client_id: id });
+      await base44.entities.Integration.deleteMany({ client_id: id });
+      await base44.entities.Automation.deleteMany({ client_id: id });
+      await base44.entities.Client.delete(id);
+      toast({ title: 'Cliente excluído', description: `${client.name} foi removido.` });
+      navigate('/clients');
+    } catch (e) {
+      toast({ title: 'Erro ao excluir', description: e.message, variant: 'destructive' });
+    }
+  };
+
+  if (loading) return <div className="py-12 text-center text-muted-foreground">Carregando...</div>;
+  if (!client) return <div className="py-12 text-center text-muted-foreground">Cliente não encontrado.</div>;
+
+  const isActive = (to, end) => {
+    const path = location.pathname;
+    if (end) return path === `/client/${id}`;
+    return path.startsWith(`/client/${id}/${to}`);
+  };
+
+  return (
+    <div>
+      <Button variant="ghost" onClick={() => navigate('/clients')} className="mb-4 -ml-2">
+        <ArrowLeft className="w-4 h-4 mr-2" /> Voltar
+      </Button>
+
+      <div className="flex items-center justify-between mb-6 flex-wrap gap-4">
+        <div className="flex items-center gap-4">
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight">{client.name}</h1>
+            {client.email && <p className="text-sm text-muted-foreground">{client.email}</p>}
+          </div>
+          <div className="flex items-center gap-2">
+            <Switch checked={client.status === 'ativo'} onCheckedChange={toggleStatus} />
+            <span className="text-sm text-muted-foreground">{client.status === 'ativo' ? 'Ativo' : 'Pausado'}</span>
+          </div>
+        </div>
+        {isAdmin && (
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button variant="destructive" size="sm"><Trash2 className="w-4 h-4 mr-2" /> Excluir Cliente</Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Excluir cliente?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  Esta ação não pode ser desfeita. O cliente "{client.name}" e todos os dados associados (canais, integrações, automações, avaliações) serão removidos permanentemente.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">Excluir</AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        )}
+      </div>
+
+      <div className="flex gap-1 mb-6 border-b overflow-x-auto">
+        {subNav.map(item => (
+          <Link
+            key={item.to || 'overview'}
+            to={`/client/${id}${item.to ? '/' + item.to : ''}`}
+            className={`flex items-center gap-2 px-4 py-2.5 text-sm font-medium border-b-2 -mb-px whitespace-nowrap transition-colors ${isActive(item.to, item.end) ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'}`}
+          >
+            <item.icon className="w-4 h-4" /> {item.label}
+          </Link>
+        ))}
+      </div>
+
+      <Outlet context={{ client, channels, clientId: id }} />
+    </div>
+  );
+}

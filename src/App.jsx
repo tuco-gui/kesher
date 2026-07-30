@@ -7,17 +7,24 @@ import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import UserNotRegisteredError from '@/components/UserNotRegisteredError';
 import ScrollToTop from './components/ScrollToTop';
 import Layout from '@/components/Layout';
+import Home from '@/pages/Home';
 import Dashboard from '@/pages/Dashboard';
-import ClientDetail from '@/pages/ClientDetail';
-import Avaliacoes from '@/pages/Avaliacoes';
-import NewReview from '@/pages/NewReview';
+import Reports from '@/pages/Reports';
 import Integracoes from '@/pages/Integracoes';
 import Usuarios from '@/pages/Usuarios';
+import Settings from '@/pages/Settings';
+import Avaliacoes from '@/pages/Avaliacoes';
+import NewReview from '@/pages/NewReview';
+import ClientLayout from '@/components/client/ClientLayout';
+import ClientOverview from '@/pages/ClientOverview';
+import ClientChannels from '@/pages/ClientChannels';
+import ChannelDetail from '@/pages/ChannelDetail';
+import ClientIntegrations from '@/pages/ClientIntegrations';
+import ClientAutomations from '@/pages/ClientAutomations';
 
 const AuthenticatedApp = () => {
   const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin } = useAuth();
 
-  // Show loading spinner while checking app public settings or auth
   if (isLoadingPublicSettings || isLoadingAuth) {
     return (
       <div className="fixed inset-0 flex items-center justify-center">
@@ -26,27 +33,33 @@ const AuthenticatedApp = () => {
     );
   }
 
-  // Handle authentication errors
   if (authError) {
     if (authError.type === 'user_not_registered') {
       return <UserNotRegisteredError />;
     } else if (authError.type === 'auth_required') {
-      // Redirect to login automatically
       navigateToLogin();
       return null;
     }
   }
 
-  // Render the main app
   return (
     <Routes>
       <Route element={<Layout />}>
-        <Route path="/" element={<Dashboard />} />
-        <Route path="/client/:id" element={<ClientDetail />} />
-        <Route path="/client/:id/reviews/new" element={<NewReview />} />
-        <Route path="/avaliacoes" element={<Avaliacoes />} />
-        <Route path="/integracoes" element={<Integracoes />} />
+        <Route path="/" element={<Home />} />
+        <Route path="/clients" element={<Dashboard />} />
+        <Route path="/dashboard" element={<Reports />} />
+        <Route path="/integrations" element={<Integracoes />} />
+        <Route path="/settings" element={<Settings />} />
         <Route path="/usuarios" element={<Usuarios />} />
+        <Route path="/avaliacoes" element={<Avaliacoes />} />
+        <Route path="/client/:id" element={<ClientLayout />}>
+          <Route index element={<ClientOverview />} />
+          <Route path="channels" element={<ClientChannels />} />
+          <Route path="channels/:channelId" element={<ChannelDetail />} />
+          <Route path="integrations" element={<ClientIntegrations />} />
+          <Route path="automations" element={<ClientAutomations />} />
+        </Route>
+        <Route path="/client/:id/reviews/new" element={<NewReview />} />
       </Route>
       <Route path="*" element={<PageNotFound />} />
     </Routes>
