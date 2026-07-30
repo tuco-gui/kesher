@@ -1,9 +1,10 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
 import { secrets } from 'base44:runtime';
 
-function getSecret(name: string) {
+function getSecret(name: string): string {
   try {
-    return secrets.get(name);
+    const value = secrets.get(name);
+    return typeof value === 'string' ? value.trim() : '';
   } catch {
     return '';
   }
@@ -25,7 +26,11 @@ export default async function(req: Request) {
       return Response.json({
         success: false,
         code: 'SUPABASE_SECRETS_MISSING',
-        message: 'Configure SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY nos secrets do Base44.',
+        missing: [
+          ...(!supabaseUrl ? ['SUPABASE_URL'] : []),
+          ...(!serviceKey ? ['SUPABASE_SERVICE_ROLE_KEY'] : []),
+        ],
+        message: 'Configure exatamente os secrets SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY no Base44.',
       }, { status: 503 });
     }
 
@@ -46,10 +51,11 @@ export default async function(req: Request) {
         : 'O Supabase respondeu, mas rejeitou a requisição.',
     }, { status: response.ok ? 200 : 502 });
   } catch (error) {
+    const message = error instanceof Error ? error.message : String(error || 'Erro desconhecido');
     return Response.json({
       success: false,
       code: 'SUPABASE_CONNECTION_ERROR',
-      message: error instanceof Error ? error.message : 'Erro desconhecido',
+      message: message.substring(0, 300),
     }, { status: 500 });
   }
 }
