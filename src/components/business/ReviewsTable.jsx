@@ -1,6 +1,8 @@
 import StarRating from '@/components/business/StarRating';
 
 const statusConfig = {
+  respondida: { label: "Respondida", className: "bg-emerald-50 text-emerald-700 border border-emerald-200" },
+  pendente: { label: "Pendente", className: "bg-amber-50 text-amber-700 border border-amber-200" },
   generated: { label: "Gerada", className: "bg-blue-50 text-blue-700 border border-blue-200" },
   posted: { label: "Publicada", className: "bg-emerald-50 text-emerald-700 border border-emerald-200" },
   failed: { label: "Falhou", className: "bg-red-50 text-red-700 border border-red-200" },
@@ -22,7 +24,7 @@ export default function ReviewsTable({ reviews, showClient = false, clientNameFn
         <thead>
           <tr className="border-b text-left text-sm text-muted-foreground">
             {showClient && <th className="pb-3 pr-4 font-medium">Cliente</th>}
-            <th className="pb-3 pr-4 font-medium">Cliente</th>
+            <th className="pb-3 pr-4 font-medium">Avaliador</th>
             <th className="pb-3 pr-4 font-medium">Estrelas</th>
             <th className="pb-3 pr-4 font-medium">Comentário</th>
             <th className="pb-3 pr-4 font-medium">Status</th>
@@ -35,7 +37,7 @@ export default function ReviewsTable({ reviews, showClient = false, clientNameFn
               {showClient && <td className="py-3 pr-4 text-sm font-medium">{clientNameFn ? clientNameFn(r.client_id) : (r.client_name || '—')}</td>}
               <td className="py-3 pr-4 text-sm font-medium">{r.reviewer_name || '—'}</td>
               <td className="py-3 pr-4"><StarRating rating={r.rating} /></td>
-              <td className="py-3 pr-4 text-sm text-muted-foreground max-w-xs truncate">{r.comment || '—'}</td>
+              <td className="py-3 pr-4 text-sm text-muted-foreground max-w-xs truncate">{r.comment || 'Sem comentário'}</td>
               <td className="py-3 pr-4">
                 <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${statusConfig[r.response_status]?.className || ''}`}>
                   {statusConfig[r.response_status]?.label || r.response_status}

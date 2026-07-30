@@ -61,7 +61,7 @@ export default function Reports() {
   const positive = filtered.filter(r => r.rating >= 4).length;
   const negative = filtered.filter(r => r.rating <= 2).length;
   const neutral = filtered.filter(r => r.rating === 3).length;
-  const responded = filtered.filter(r => r.response_status === 'posted' || r.response_status === 'generated').length;
+  const responded = filtered.filter(r => r.response_status === 'respondida').length;
   const pending = total - responded;
 
   if (loading) return <div className="py-12 text-center text-muted-foreground">Carregando...</div>;

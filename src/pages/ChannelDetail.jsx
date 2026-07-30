@@ -65,7 +65,7 @@ export default function ChannelDetail() {
   const filtered = (fromDate || toDate) ? reviews.filter(r => inRange(r.created_date)) : reviews;
   const total = filtered.length;
   const avg = total ? (filtered.reduce((s, r) => s + (r.rating || 0), 0) / total).toFixed(1) : '0.0';
-  const responded = filtered.filter(r => r.response_status === 'posted' || r.response_status === 'generated').length;
+  const responded = filtered.filter(r => r.response_status === 'respondida').length;
   const pending = total - responded;
   const distribution = [1, 2, 3, 4, 5].map(star => ({ star, count: filtered.filter(r => r.rating === star).length }));
 
