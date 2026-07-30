@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { Outlet, Link, useLocation } from 'react-router-dom';
-import { Home, Users, BarChart3, MessageCircle, Menu, X, Plug, UserCog, Settings } from 'lucide-react';
-import { useAuth } from '@/lib/AuthContext';
+import { Home, Users, BarChart3, MessageCircle, Menu, X } from 'lucide-react';
 
 const baseNavItems = [
   { label: "Início", path: "/", icon: Home },
@@ -9,18 +8,10 @@ const baseNavItems = [
   { label: "Relatórios", path: "/dashboard", icon: BarChart3 },
 ];
 
-const adminNavItems = [
-  { label: "Integrações", path: "/integrations", icon: Plug },
-  { label: "Usuários", path: "/usuarios", icon: UserCog },
-  { label: "Configurações", path: "/settings", icon: Settings },
-];
-
 export default function Layout() {
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
-  const { user } = useAuth();
-  const isAdmin = user?.role === 'admin';
-  const navItems = isAdmin ? [...baseNavItems, ...adminNavItems] : baseNavItems;
+  const navItems = baseNavItems;
 
   const isActive = (path) => path === "/" ? location.pathname === "/" : location.pathname.startsWith(path);
 

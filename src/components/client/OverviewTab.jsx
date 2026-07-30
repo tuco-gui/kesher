@@ -3,23 +3,27 @@ import { Link } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Star, MapPin, Instagram, Facebook, MessageCircle, Music, Youtube } from 'lucide-react';
+import { MapPin, Instagram, Facebook, MessageCircle, Music, Youtube } from 'lucide-react';
 
 const channelIcons = { google_business: MapPin, instagram: Instagram, facebook_page: Facebook, messenger: MessageCircle, tiktok: Music, whatsapp: MessageCircle, youtube: Youtube };
 const typeLabel = (t) => ({ google_business: 'Google Meu Negócio', instagram: 'Instagram', facebook_page: 'Facebook', messenger: 'Messenger', tiktok: 'TikTok', whatsapp: 'WhatsApp', youtube: 'YouTube' }[t] || t);
 
 export default function OverviewTab({ clientId }) {
   const [channels, setChannels] = useState([]);
-  const [reviews, setReviews] = useState([]);
+  const [reviewsByChannel, setReviewsByChannel] = useState({});
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     (async () => {
       try {
         const chs = await base44.entities.Channel.filter({ client_id: clientId, status: 'ativo' });
-        const revs = await base44.entities.Review.filter({ client_id: clientId }, '-created_date', 200);
+        const map = {};
+        await Promise.all(chs.map(async ch => {
+          const rs = await base44.entities.Review.filter({ channel_id: ch.id }, '-created_date', 500);
+          map[ch.id] = rs;
+        }));
         setChannels(chs);
-        setReviews(revs);
+        setReviewsByChannel(map);
       } catch (e) { console.error(e); }
       setLoading(false);
     })();
@@ -37,7 +41,6 @@ export default function OverviewTab({ clientId }) {
     );
   }
 
-  const reviewsByChannel = (chId) => reviews.filter(r => r.channel_id === chId);
   const avg = (rs) => rs.length ? (rs.reduce((s, r) => s + (r.rating || 0), 0) / rs.length).toFixed(1) : '0.0';
   const responded = (rs) => rs.filter(r => r.response_status === 'posted' || r.response_status === 'generated').length;
   const lastDate = (rs) => {
@@ -53,7 +56,7 @@ export default function OverviewTab({ clientId }) {
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {channels.map(ch => {
             const Icon = channelIcons[ch.channel_type] || MessageCircle;
-            const rs = reviewsByChannel(ch.id);
+            const rs = reviewsByChannel[ch.id] || [];
             return (
               <Link key={ch.id} to={`/client/${clientId}/channels/${ch.id}`}>
                 <Card className="p-5 hover:shadow-md transition-shadow cursor-pointer h-full">
