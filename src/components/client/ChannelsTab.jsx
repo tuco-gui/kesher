@@ -6,7 +6,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
-import { Plus, MapPin, Instagram, Facebook, MessageCircle, Music, Youtube, Pause, Play, Trash2 } from 'lucide-react';
+import { Plus, MapPin, Instagram, Facebook, MessageCircle, Music, Youtube, Pause, Play, Trash2, AlertCircle, Loader2 } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 
 const channelTypes = [
@@ -28,8 +28,11 @@ export default function ChannelsTab({ clientId }) {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [channelType, setChannelType] = useState('google_business');
   const [channelName, setChannelName] = useState('');
-  const [zernioAccountId, setZernioAccountId] = useState('');
-  const [googleLocationId, setGoogleLocationId] = useState('');
+  const [zernioIntegrations, setZernioIntegrations] = useState([]);
+  const [selectedIntegrationId, setSelectedIntegrationId] = useState('');
+  const [locations, setLocations] = useState([]);
+  const [selectedLocationId, setSelectedLocationId] = useState('');
+  const [loadingLocations, setLoadingLocations] = useState(false);
   const { toast } = useToast();
 
   const load = async () => {
@@ -43,12 +46,53 @@ export default function ChannelsTab({ clientId }) {
 
   useEffect(() => { load(); }, [clientId]);
 
+  const openConnect = async () => {
+    setChannelType('google_business');
+    setChannelName('');
+    setSelectedIntegrationId('');
+    setLocations([]);
+    setSelectedLocationId('');
+    setDialogOpen(true);
+    try {
+      const ints = await base44.entities.Integration.filter({ client_id: clientId, integration_type: 'zernio' });
+      setZernioIntegrations(ints);
+    } catch (e) { console.error(e); }
+  };
+
+  const onIntegrationChange = async (integId) => {
+    setSelectedIntegrationId(integId);
+    setSelectedLocationId('');
+    setLocations([]);
+    setLoadingLocations(true);
+    try {
+      const resp = await fetch('https://solene-41f1f609.base44.app/functions/listZernioLocations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ client_id: clientId }),
+      });
+      const data = await resp.json();
+      if (data.error) { toast({ title: 'Erro', description: data.error, variant: 'destructive' }); }
+      else { setLocations(data.locations || []); }
+    } catch (e) {
+      toast({ title: 'Erro', description: 'Falha ao buscar locations', variant: 'destructive' });
+    }
+    setLoadingLocations(false);
+  };
+
+  const onLocationChange = (locId) => {
+    setSelectedLocationId(locId);
+    const loc = locations.find(l => l.location_id === locId);
+    if (loc && !channelName) setChannelName(loc.display_name);
+  };
+
   const handleConnect = async () => {
     try {
       const config = {};
       if (channelType === 'google_business') {
-        config.zernio_account_id = zernioAccountId;
-        config.google_location_id = googleLocationId;
+        const loc = locations.find(l => l.location_id === selectedLocationId);
+        if (!loc) { toast({ title: 'Selecione um location', variant: 'destructive' }); return; }
+        config.zernio_account_id = loc.account_id;
+        config.google_location_id = loc.location_id;
       }
       await base44.entities.Channel.create({
         client_id: clientId,
@@ -56,11 +100,11 @@ export default function ChannelsTab({ clientId }) {
         channel_name: channelName || typeLabel(channelType),
         status: 'ativo',
         config,
-        connected_at: new Date().toISOString(),
+        connected_at: new Date().toISOString().split('T')[0],
       });
       toast({ title: 'Canal conectado', description: 'Canal conectado com sucesso.' });
       setDialogOpen(false);
-      setChannelName(''); setZernioAccountId(''); setGoogleLocationId('');
+      setChannelName('');
       load();
     } catch (e) {
       toast({ title: 'Erro', description: e.message, variant: 'destructive' });
@@ -83,7 +127,7 @@ export default function ChannelsTab({ clientId }) {
     <div className="py-6">
       <div className="flex items-center justify-between mb-4">
         <h2 className="font-semibold text-lg">Canais Conectados</h2>
-        <Button onClick={() => setDialogOpen(true)}><Plus className="w-4 h-4 mr-2" /> Conectar Canal</Button>
+        <Button onClick={openConnect}><Plus className="w-4 h-4 mr-2" /> Conectar Canal</Button>
       </div>
 
       {loading ? (
@@ -145,14 +189,50 @@ export default function ChannelsTab({ clientId }) {
             </div>
             {channelType === 'google_business' && (
               <>
-                <div>
-                  <Label>Zernio Account ID</Label>
-                  <Input value={zernioAccountId} onChange={(e) => setZernioAccountId(e.target.value)} placeholder="zrn_..." />
-                </div>
-                <div>
-                  <Label>Google Location ID</Label>
-                  <Input value={googleLocationId} onChange={(e) => setGoogleLocationId(e.target.value)} placeholder="ChIJ..." />
-                </div>
+                {zernioIntegrations.length === 0 ? (
+                  <div className="flex items-start gap-2 p-3 rounded-md bg-amber-50 border border-amber-200 text-amber-800 text-sm">
+                    <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
+                    <span>Adicione uma integração Zernio primeiro na aba Integrações.</span>
+                  </div>
+                ) : (
+                  <>
+                    <div>
+                      <Label>Integração</Label>
+                      <Select value={selectedIntegrationId} onValueChange={onIntegrationChange}>
+                        <SelectTrigger><SelectValue placeholder="Selecione a integração Zernio" /></SelectTrigger>
+                        <SelectContent>
+                          {zernioIntegrations.map(i => (
+                            <SelectItem key={i.id} value={i.id}>
+                              {i.credentials?.account_id ? `Zernio (${i.credentials.account_id})` : 'Zernio API'}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    {loadingLocations ? (
+                      <div className="flex items-center gap-2 text-sm text-muted-foreground py-2">
+                        <Loader2 className="w-4 h-4 animate-spin" /> Carregando locations...
+                      </div>
+                    ) : selectedIntegrationId ? (
+                      <div>
+                        <Label>Google Meu Negócio</Label>
+                        <Select value={selectedLocationId} onValueChange={onLocationChange}>
+                          <SelectTrigger><SelectValue placeholder="Selecione o location" /></SelectTrigger>
+                          <SelectContent>
+                            {locations.map(l => (
+                              <SelectItem key={l.location_id} value={l.location_id}>
+                                {l.display_name}{l.address ? ` — ${l.address}` : ''}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        {locations.length === 0 && (
+                          <p className="text-xs text-muted-foreground mt-1">Nenhum location encontrado.</p>
+                        )}
+                      </div>
+                    ) : null}
+                  </>
+                )}
               </>
             )}
           </div>
