@@ -3,14 +3,19 @@ import { Link } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Plus, Settings, Star } from 'lucide-react';
+import { Plus, Settings, Star, Trash2 } from 'lucide-react';
 import StatusBadge from '@/components/business/StatusBadge';
 import BusinessFormDialog from '@/components/business/BusinessFormDialog';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import { useToast } from '@/components/ui/use-toast';
 
 export default function Negocios() {
   const [businesses, setBusinesses] = useState([]);
   const [loading, setLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+  const { toast } = useToast();
 
   const load = async () => {
     setLoading(true);
@@ -24,6 +29,21 @@ export default function Negocios() {
   };
 
   useEffect(() => { load(); }, []);
+
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
+    try {
+      await base44.entities.Review.deleteMany({ business_id: deleteTarget.id });
+      await base44.entities.BusinessProfile.delete(deleteTarget.id);
+      toast({ title: 'Negócio excluído', description: `${deleteTarget.name} foi removido.` });
+      setDeleteTarget(null);
+      load();
+    } catch (e) {
+      toast({ title: 'Erro ao excluir', description: e.message, variant: 'destructive' });
+    }
+    setDeleting(false);
+  };
 
   return (
     <div>
@@ -68,11 +88,31 @@ export default function Negocios() {
                     <Star className="w-3.5 h-3.5" />
                   </Link>
                 </Button>
+                <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={() => setDeleteTarget(b)}>
+                  <Trash2 className="w-3.5 h-3.5" />
+                </Button>
               </div>
             </Card>
           ))}
         </div>
       )}
+
+      <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Excluir negócio?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Esta ação não pode ser desfeita. {deleteTarget?.name} e todas as suas avaliações serão removidos permanentemente.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDelete} disabled={deleting} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+              {deleting ? 'Excluindo...' : 'Excluir'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <BusinessFormDialog open={dialogOpen} onOpenChange={setDialogOpen} onSaved={load} />
     </div>

@@ -4,8 +4,9 @@ import { base44 } from '@/api/base44Client';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
-import { ArrowLeft, Save } from 'lucide-react';
+import { ArrowLeft, Save, Trash2 } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import GeneralTab from '@/components/business/settings/GeneralTab';
 import TemplatesTab from '@/components/business/settings/TemplatesTab';
 import NotificationsTab from '@/components/business/settings/NotificationsTab';
@@ -44,12 +45,24 @@ export default function BusinessSettings() {
     setSaving(true);
     try {
       const { id: _id, created_date, updated_date, created_by_id, ...data } = business;
+      data.notification_numbers = (data.notification_numbers || []).filter(n => n && n.trim());
       await base44.entities.BusinessProfile.update(id, data);
       toast({ title: 'Configurações salvas', description: 'As alterações foram salvas com sucesso.' });
     } catch (e) {
       toast({ title: 'Erro ao salvar', description: e.message, variant: 'destructive' });
     }
     setSaving(false);
+  };
+
+  const handleDelete = async () => {
+    try {
+      await base44.entities.Review.deleteMany({ business_id: id });
+      await base44.entities.BusinessProfile.delete(id);
+      toast({ title: 'Negócio excluído', description: `${business.name} foi removido.` });
+      navigate('/negocios');
+    } catch (e) {
+      toast({ title: 'Erro ao excluir', description: e.message, variant: 'destructive' });
+    }
   };
 
   if (loading) {
@@ -76,9 +89,30 @@ export default function BusinessSettings() {
             <p className="text-muted-foreground text-sm">Configurações do negócio</p>
           </div>
         </div>
-        <Button onClick={handleSave} disabled={saving} className="sm:shrink-0">
-          <Save className="w-4 h-4 mr-2" /> {saving ? 'Salvando...' : 'Salvar Configurações'}
-        </Button>
+        <div className="flex gap-2 sm:shrink-0">
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button variant="destructive" size="icon">
+                <Trash2 className="w-4 h-4" />
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Excluir negócio?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  Esta ação não pode ser desfeita. O negócio "{business.name}" e todas as suas avaliações serão removidos permanentemente.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">Excluir</AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+          <Button onClick={handleSave} disabled={saving}>
+            <Save className="w-4 h-4 mr-2" /> {saving ? 'Salvando...' : 'Salvar Configurações'}
+          </Button>
+        </div>
       </div>
 
       <Card className="p-6">
