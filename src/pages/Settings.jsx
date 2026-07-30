@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { base44 } from '@/api/base44Client';
-import { User, Shield, LogOut, Plug, Zap, Save, Eye, EyeOff } from 'lucide-react';
+import { User, Shield, LogOut, Plug, Zap, Save, Eye, EyeOff, Database } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 
 export default function Settings() {
@@ -18,6 +18,8 @@ export default function Settings() {
   const [showEvolution, setShowEvolution] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [testingSupabase, setTestingSupabase] = useState(false);
+  const [supabaseResult, setSupabaseResult] = useState(null);
 
   useEffect(() => {
     (async () => {
@@ -32,6 +34,19 @@ export default function Settings() {
       setLoading(false);
     })();
   }, []);
+
+  const handleTestSupabase = async () => {
+    setTestingSupabase(true);
+    setSupabaseResult(null);
+    try {
+      const response = await base44.functions.invoke('supabaseHealth');
+      setSupabaseResult(response.data);
+    } catch (error) {
+      setSupabaseResult({ success: false, error: error.message });
+    } finally {
+      setTestingSupabase(false);
+    }
+  };
 
   const handleSave = async () => {
     setSaving(true);
@@ -80,7 +95,16 @@ export default function Settings() {
           </div>
         </Card>
 
-        <Button onClick={handleSave} disabled={saving || loading} className="w-fit"><Save className="w-4 h-4 mr-2" /> {saving ? 'Salvando...' : 'Salvar Configurações'}</Button>
+        <div className="flex flex-wrap gap-3 items-center">
+          <Button onClick={handleSave} disabled={saving || loading} className="w-fit"><Save className="w-4 h-4 mr-2" /> {saving ? 'Salvando...' : 'Salvar Configurações'}</Button>
+          <Button variant="outline" onClick={handleTestSupabase} disabled={testingSupabase || loading} className="w-fit"><Database className="w-4 h-4 mr-2" /> {testingSupabase ? 'Testando Supabase...' : 'Testar Supabase'}</Button>
+        </div>
+        {supabaseResult && (
+          <div className={`p-3 rounded-lg text-sm ${supabaseResult.success ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-red-50 text-red-700 border border-red-200'}`}>
+            {supabaseResult.success ? '✅ ' : '❌ '}{supabaseResult.message || supabaseResult.error}
+            {supabaseResult.upstream_status ? ` (HTTP ${supabaseResult.upstream_status})` : ''}
+          </div>
+        )}
       </div>
 
       <Card className="p-6 max-w-2xl">
