@@ -19,8 +19,22 @@ export default function Dashboard() {
   const loadData = async () => {
     setLoading(true);
     try {
-      const [cl, ch, rev] = await Promise.all([
-        Client.list('-created_date', 200),
+      let cl = await Client.list('-created_date', 200);
+      if (!cl || cl.length === 0) {
+        try { cl = await Client.filter({}); } catch (e) { cl = []; }
+      }
+      if (!cl || cl.length === 0) {
+        try {
+          const response = await fetch('https://solene-41f1f609.base44.app/functions/getActiveClients', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({})
+          });
+          const data = await response.json();
+          cl = data.clients || [];
+        } catch (e) { cl = []; }
+      }
+      const [ch, rev] = await Promise.all([
         Channel.list('-created_date', 200),
         Review.list('-created_date', 200),
       ]);
