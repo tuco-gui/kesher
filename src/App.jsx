@@ -6,7 +6,12 @@ import PageNotFound from './lib/PageNotFound';
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import UserNotRegisteredError from '@/components/UserNotRegisteredError';
 import ScrollToTop from './components/ScrollToTop';
-// Add page imports here
+import Layout from '@/components/Layout';
+import Dashboard from '@/pages/Dashboard';
+import Negocios from '@/pages/Negocios';
+import Avaliacoes from '@/pages/Avaliacoes';
+import BusinessSettings from '@/pages/BusinessSettings';
+import NewReview from '@/pages/NewReview';
 
 const AuthenticatedApp = () => {
   const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin } = useAuth();
@@ -34,7 +39,13 @@ const AuthenticatedApp = () => {
   // Render the main app
   return (
     <Routes>
-      {/* Add your page Route elements here */}
+      <Route element={<Layout />}>
+        <Route path="/" element={<Dashboard />} />
+        <Route path="/negocios" element={<Negocios />} />
+        <Route path="/avaliacoes" element={<Avaliacoes />} />
+        <Route path="/business/:id/settings" element={<BusinessSettings />} />
+        <Route path="/business/:id/reviews/new" element={<NewReview />} />
+      </Route>
       <Route path="*" element={<PageNotFound />} />
     </Routes>
   );

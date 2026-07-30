@@ -1,0 +1,80 @@
+import { useState, useEffect } from 'react';
+import { Link } from 'react-router-dom';
+import { base44 } from '@/api/base44Client';
+import { Card } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Plus, Settings, Star } from 'lucide-react';
+import StatusBadge from '@/components/business/StatusBadge';
+import BusinessFormDialog from '@/components/business/BusinessFormDialog';
+
+export default function Negocios() {
+  const [businesses, setBusinesses] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [dialogOpen, setDialogOpen] = useState(false);
+
+  const load = async () => {
+    setLoading(true);
+    try {
+      const biz = await base44.entities.BusinessProfile.list('-created_date', 200);
+      setBusinesses(biz);
+    } catch (e) {
+      console.error(e);
+    }
+    setLoading(false);
+  };
+
+  useEffect(() => { load(); }, []);
+
+  return (
+    <div>
+      <div className="flex items-center justify-between mb-6">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Negócios</h1>
+          <p className="text-muted-foreground mt-1">Gerencie todos os negócios cadastrados</p>
+        </div>
+        <Button onClick={() => setDialogOpen(true)}>
+          <Plus className="w-4 h-4 mr-2" /> Novo Negócio
+        </Button>
+      </div>
+
+      {loading ? (
+        <div className="py-12 text-center text-muted-foreground">Carregando...</div>
+      ) : businesses.length === 0 ? (
+        <Card className="p-12 text-center text-muted-foreground">
+          <p>Nenhum negócio cadastrado.</p>
+          <p className="text-sm mt-1">Clique em "Novo Negócio" para começar.</p>
+        </Card>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {businesses.map((b) => (
+            <Card key={b.id} className="p-5 flex flex-col">
+              <div className="flex items-start justify-between mb-3">
+                <h3 className="font-semibold pr-2">{b.name}</h3>
+                <StatusBadge status={b.status} />
+              </div>
+              <div className="text-sm text-muted-foreground space-y-1 mb-4 flex-1">
+                {b.google_location_id && <p className="truncate">📍 {b.google_location_id}</p>}
+                <p>🎨 Tom: {b.response_tone || '—'}</p>
+                <p>🌐 {b.language || 'pt-BR'}</p>
+              </div>
+              <div className="flex gap-2">
+                <Button asChild variant="outline" size="sm" className="flex-1">
+                  <Link to={`/business/${b.id}/settings`}>
+                    <Settings className="w-3.5 h-3.5 mr-1.5" /> Configurar
+                  </Link>
+                </Button>
+                <Button asChild variant="ghost" size="sm">
+                  <Link to={`/business/${b.id}/reviews/new`}>
+                    <Star className="w-3.5 h-3.5" />
+                  </Link>
+                </Button>
+              </div>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      <BusinessFormDialog open={dialogOpen} onOpenChange={setDialogOpen} onSaved={load} />
+    </div>
+  );
+}
