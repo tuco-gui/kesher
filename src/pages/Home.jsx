@@ -12,15 +12,27 @@ export default function Home() {
   useEffect(() => {
     (async () => {
       try {
-        const [clients, channels, reviews] = await Promise.all([
+        const [clients, channels] = await Promise.all([
           base44.entities.Client.list(),
           base44.entities.Channel.list(),
-          base44.entities.Review.list(),
         ]);
+        const connectedChannels = channels.filter(c => c.status === 'ativo');
+        const reports = await Promise.all(
+          connectedChannels.map(async channel => {
+            const result = await base44.functions.invoke('getChannelReport', {
+              client_id: channel.client_id,
+              channel_id: channel.id,
+            });
+            return result.data?.reviews || [];
+          }),
+        );
+        const uniqueReviews = new Set(reports.flat().map(review =>
+          String(review.google_review_id || review.id).split('/').pop()
+        ));
         setStats({
           clients: clients.length,
-          channels: channels.filter(c => c.status === 'ativo').length,
-          reviews: reviews.length,
+          channels: connectedChannels.length,
+          reviews: uniqueReviews.size,
         });
       } catch (e) { console.error(e); }
       setLoading(false);
