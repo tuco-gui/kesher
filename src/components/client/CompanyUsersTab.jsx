@@ -44,16 +44,7 @@ export default function CompanyUsersTab({ clientId }) {
     if (!email.trim()) return;
     setSaving(true);
     try {
-      await base44.users.inviteUser(email.trim(), 'user');
-      await base44.entities.UserInvitation.create({
-        email: email.trim(),
-        role: 'user',
-        account_role: 'operator',
-        client_ids: [clientId],
-        permissions,
-        status: 'pending',
-        invited_by_id: user?.id || '',
-      });
+      await base44.functions.invoke('createCompanyInvitation', { email: email.trim(), client_id: clientId, permissions });
       toast({ title: 'Convite enviado', description: 'O usuário terá acesso somente a esta empresa.' });
       setEmail('');
       setPermissions({ view: true });
