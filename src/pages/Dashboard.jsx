@@ -32,7 +32,7 @@ export default function Dashboard() {
         base44.entities.Client.list('-created_date', 200),
         base44.entities.Channel.list('-created_date', 200),
       ]);
-      setClients(isAdmin ? cls : cls.filter(c => c.assigned_user_id === user?.id));
+      setClients(isAdmin ? cls : cls.filter(c => c.assigned_user_id === user?.id || c.owner_email === user?.email));
       setChannels(chs);
     } catch (e) { console.error(e); }
     setLoading(false);
