@@ -1,7 +1,73 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
+import { secrets } from 'base44:runtime';
 
 function reviewIdPart(value: string): string {
   return String(value || '').split('/').pop() || '';
+}
+
+function getSecret(name: string): string {
+  try {
+    const value = secrets.get(name);
+    return typeof value === 'string' ? value.trim() : '';
+  } catch {
+    return '';
+  }
+}
+
+function normalizeUrl(value: string): string {
+  if (!value) return '';
+  const withProtocol = /^https?:\\/\\//i.test(value) ? value : 'https://' + value;
+  return withProtocol.replace(/\\/+$/, '');
+}
+
+async function updateSupabasePublishedReview(channelId: string, externalReviewId: string, comment: string) {
+  const baseUrl = normalizeUrl(getSecret('SUPABASE_URL'));
+  const serviceKey = getSecret('SUPABASE_SERVICE_ROLE_KEY');
+  if (!baseUrl || !serviceKey) return { status: 'not_configured' };
+
+  const headers = {
+    apikey: serviceKey,
+    Authorization: 'Bearer ' + serviceKey,
+    'Accept-Profile': 'reviewflow',
+    'Content-Profile': 'reviewflow',
+  };
+  const mappingResponse = await fetch(
+    baseUrl + '/rest/v1/channels?select=id&metadata->>base44_channel_id=eq.' + encodeURIComponent(channelId) + '&limit=1',
+    { headers },
+  );
+  const mappingRaw = await mappingResponse.text();
+  let mapping: any[] = [];
+  try { mapping = mappingRaw ? JSON.parse(mappingRaw) : []; } catch { mapping = []; }
+  const reviewflowChannelId = mapping?.[0]?.id;
+  if (!mappingResponse.ok || !reviewflowChannelId) return { status: 'mapping_missing' };
+
+  const reviewResponse = await fetch(
+    baseUrl + '/rest/v1/reviews?select=id&channel_id=eq.' + encodeURIComponent(reviewflowChannelId) + '&external_review_id=eq.' + encodeURIComponent(externalReviewId) + '&limit=1',
+    { headers },
+  );
+  const reviewRaw = await reviewResponse.text();
+  let reviewRows: any[] = [];
+  try { reviewRows = reviewRaw ? JSON.parse(reviewRaw) : []; } catch { reviewRows = []; }
+  const reviewflowReviewId = reviewRows?.[0]?.id;
+  if (!reviewResponse.ok || !reviewflowReviewId) return { status: 'review_missing' };
+
+  const now = new Date().toISOString();
+  const updateResponse = await fetch(
+    baseUrl + '/rest/v1/reviews?id=eq.' + encodeURIComponent(reviewflowReviewId),
+    {
+      method: 'PATCH',
+      headers: { ...headers, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+      body: JSON.stringify({
+        response_status: 'posted',
+        response_mode: 'manual',
+        response_text: comment,
+        published_at: now,
+        updated_at: now,
+      }),
+    },
+  );
+  if (!updateResponse.ok) return { status: 'update_failed', detail: (await updateResponse.text()).substring(0, 300) };
+  return { status: 'updated', id: reviewflowReviewId };
 }
 
 export default async function(req: Request) {
@@ -80,6 +146,7 @@ export default async function(req: Request) {
       auto_responded: true,
       needs_manual_review: false,
     });
+    const reviewflowSync = await updateSupabasePublishedReview(channel_id, review.google_review_id, comment.trim());
 
     return Response.json({
       success: true,
@@ -87,6 +154,7 @@ export default async function(req: Request) {
       zernio_review_id: reviewPart,
       response: data,
       review: updated,
+      reviewflow_sync: reviewflowSync,
     });
   } catch (error) {
     return Response.json({ error: error instanceof Error ? error.message : String(error || 'Erro desconhecido') }, { status: 500 });
