@@ -14,7 +14,8 @@ export default function ReviewsTab({ clientId }) {
   const load = async () => {
     setLoading(true);
     try {
-      const channels = await base44.entities.Channel.filter({ client_id: clientId });
+      const workspace = await base44.functions.invoke('getAccessibleWorkspace');
+      const channels = (workspace.data?.channels || []).filter(channel => channel.client_id === clientId);
       const reports = await Promise.all(
         channels.map(async channel => {
           const result = await base44.functions.invoke('getChannelReport', {
