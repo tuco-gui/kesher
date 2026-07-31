@@ -23,9 +23,11 @@ export default function NewReview() {
   useEffect(() => {
     (async () => {
       try {
-        const c = await base44.entities.Client.get(id);
+        const workspace = await base44.functions.invoke('getAccessibleWorkspace');
+        const c = (workspace.data?.clients || []).find(item => item.id === id);
+        if (!c) throw new Error('Negócio não encontrado ou sem acesso');
         setClient(c);
-        const chs = await base44.entities.Channel.filter({ client_id: id });
+        const chs = (workspace.data?.channels || []).filter(channel => channel.client_id === id);
         setChannel(chs.find(ch => ch.channel_type === 'google_business') || chs[0] || null);
       } catch (e) { console.error(e); }
     })();
