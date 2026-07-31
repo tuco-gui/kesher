@@ -67,12 +67,11 @@ export default function ChannelsTab({ clientId }) {
     setLocations([]);
     setLoadingLocations(true);
     try {
-      const resp = await fetch('https://solene-41f1f609.base44.app/functions/listZernioLocations', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ client_id: clientId }),
+      const resp = await base44.functions.invoke('listZernioLocations', {
+        client_id: clientId,
+        integration_id: integId,
       });
-      const data = await resp.json();
+      const data = resp.data;
       if (data.error) { toast({ title: 'Erro', description: data.error, variant: 'destructive' }); }
       else { setLocations(data.locations || []); }
     } catch (e) {
