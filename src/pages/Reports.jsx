@@ -10,6 +10,16 @@ import StatCard from '@/components/business/StatCard';
 import RatingChart from '@/components/client/RatingChart';
 import ReviewsTable from '@/components/business/ReviewsTable';
 
+const channelTypeLabel = (type) => ({
+  google_business: 'Google Meu Negócio',
+  instagram: 'Instagram',
+  facebook_page: 'Facebook',
+  messenger: 'Messenger',
+  tiktok: 'TikTok',
+  whatsapp: 'WhatsApp',
+  youtube: 'YouTube',
+}[type] || type);
+
 export default function Reports() {
   const { user } = useAuth();
   const isAdmin = user?.role === 'admin';
@@ -85,7 +95,7 @@ export default function Reports() {
           <Label className="mb-1.5 block">Canal</Label>
           <Select value={channelFilter} onValueChange={setChannelFilter} disabled={!clientFilter}>
             <SelectTrigger><SelectValue placeholder="Selecione um canal" /></SelectTrigger>
-            <SelectContent>{clientChannels.map(ch => <SelectItem key={ch.id} value={ch.id}>{ch.channel_name}</SelectItem>)}</SelectContent>
+            <SelectContent>{clientChannels.map(ch => <SelectItem key={ch.id} value={ch.id}>{channelTypeLabel(ch.channel_type)}</SelectItem>)}</SelectContent>
           </Select>
         </div>
         <div className="w-44"><Label className="mb-1.5 block">De</Label><Input type="date" value={fromDate} onChange={e => setFromDate(e.target.value)} /></div>
