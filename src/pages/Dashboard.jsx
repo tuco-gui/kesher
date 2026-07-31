@@ -20,6 +20,7 @@ export default function Dashboard() {
   const { toast } = useToast();
   const isAdmin = user?.role === 'admin';
   const [agencyAdmin, setAgencyAdmin] = useState(isAdmin);
+  const [canCreateBusiness, setCanCreateBusiness] = useState(isAdmin || user?.account_role === 'company_admin' || user?.company_role === 'admin');
   const [clients, setClients] = useState([]);
   const [channels, setChannels] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -32,6 +33,7 @@ export default function Dashboard() {
       const response = await base44.functions.invoke('getAccessibleWorkspace');
       const workspace = response.data || {};
       setAgencyAdmin(workspace.agency_admin ?? isAdmin);
+      setCanCreateBusiness(Boolean(workspace.agency_admin || user?.account_role === 'company_admin' || user?.company_role === 'admin' || user?.permissions?.manage_businesses || user?.permissions?.edit));
       setClients(workspace.clients || []);
       setChannels(workspace.channels || []);
     } catch (e) { console.error(e); }
@@ -52,7 +54,7 @@ export default function Dashboard() {
         language: form.language,
         status: form.status,
       });
-      toast({ title: 'Cliente criado' });
+      toast({ title: 'Negócio criado' });
       setForm({ name: '', email: '', phone: '', language: 'pt-BR', status: 'ativo' });
       setDialogOpen(false);
       load();
@@ -68,7 +70,7 @@ export default function Dashboard() {
           <h1 className="text-2xl font-bold tracking-tight">{agencyAdmin ? 'Contas da agência' : 'Negócios da empresa'}</h1>
           <p className="text-muted-foreground mt-1">{agencyAdmin ? 'Gerencie empresas, negócios e canais conectados' : 'Gerencie os negócios e canais autorizados para este acesso'}</p>
         </div>
-        {agencyAdmin && <Button onClick={() => setDialogOpen(true)}><Plus className="w-4 h-4 mr-2" /> Nova conta</Button>}
+        {canCreateBusiness && <Button onClick={() => setDialogOpen(true)}><Plus className="w-4 h-4 mr-2" /> Novo negócio</Button>}
       </div>
 
       {loading ? (
@@ -81,7 +83,7 @@ export default function Dashboard() {
               <div className="text-3xl font-bold mt-1">{clients.length}</div>
               <div className="text-xs text-muted-foreground mt-2">Negócios disponíveis para este acesso</div>
             </Card>
-            <Card className="p-5 cursor-pointer hover:shadow-md transition-shadow" onClick={() => navigate('/reports')}>
+            <Card className="p-5 cursor-pointer hover:shadow-md transition-shadow" onClick={() => navigate('/dashboard')}>
               <div className="text-sm text-muted-foreground">Canais conectados</div>
               <div className="text-3xl font-bold mt-1">{channels.length}</div>
               <div className="text-xs text-muted-foreground mt-2">Canais autorizados neste ambiente</div>
@@ -114,7 +116,7 @@ export default function Dashboard() {
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent>
-          <DialogHeader><DialogTitle>Nova conta</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>Novo negócio</DialogTitle></DialogHeader>
           <div className="space-y-4 py-4">
             <div><Label>Nome da empresa ou negócio</Label><Input value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="Nome do negócio" /></div>
             <div><Label>Email</Label><Input type="email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} /></div>
