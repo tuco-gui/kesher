@@ -42,7 +42,13 @@ export default function Settings() {
       const response = await base44.functions.invoke('supabaseHealth');
       setSupabaseResult(response.data);
     } catch (error) {
-      setSupabaseResult({ success: false, error: error.message });
+      const details = error?.response?.data || error?.data || {};
+      setSupabaseResult({
+        success: false,
+        ...details,
+        error: details.message || details.error || error.message,
+        http_status: error?.response?.status,
+      });
     } finally {
       setTestingSupabase(false);
     }
@@ -102,7 +108,10 @@ export default function Settings() {
         {supabaseResult && (
           <div className={`p-3 rounded-lg text-sm ${supabaseResult.success ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-red-50 text-red-700 border border-red-200'}`}>
             {supabaseResult.success ? '✅ ' : '❌ '}{supabaseResult.message || supabaseResult.error}
-            {supabaseResult.upstream_status ? ` (HTTP ${supabaseResult.upstream_status})` : ''}
+            {supabaseResult.upstream_status ? ` (Supabase HTTP ${supabaseResult.upstream_status})` : ''}
+            {supabaseResult.http_status ? ` (Função HTTP ${supabaseResult.http_status})` : ''}
+            {supabaseResult.code ? ` [${supabaseResult.code}]` : ''}
+            {Array.isArray(supabaseResult.missing) && supabaseResult.missing.length > 0 ? ` Secrets ausentes: ${supabaseResult.missing.join(', ')}` : ''}
           </div>
         )}
       </div>
