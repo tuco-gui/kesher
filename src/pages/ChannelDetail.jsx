@@ -47,7 +47,7 @@ export default function ChannelDetail() {
       const refreshed = await base44.entities.Review.filter({ channel_id: channelId }, '-created_date', 500);
       setReviews(refreshed);
       window.dispatchEvent(new CustomEvent('reviewflow:reviews-synced'));
-      alert(\`Sincronização concluída: \${data.fetched || 0} encontradas, \${data.created || 0} novas e \${data.updated || 0} atualizadas.\`);
+      alert(`Sincronização concluída: ${data.fetched || 0} encontradas, ${data.created || 0} novas e ${data.updated || 0} atualizadas.`);
     } catch (e) {
       console.error(e);
       alert(e?.response?.data?.error || e?.data?.error || e.message || 'Falha ao sincronizar avaliações.');
@@ -82,7 +82,7 @@ export default function ChannelDetail() {
           <p className="text-muted-foreground">{typeLabel(channel.channel_type)}{client ? ` · ${client.name}` : ''}</p>
         </div>
         <Button variant="outline" onClick={syncReviews} disabled={syncing}>
-          <RefreshCw className={\`w-4 h-4 mr-2 \${syncing ? 'animate-spin' : ''}\`} />
+          <RefreshCw className={`w-4 h-4 mr-2 ${syncing ? 'animate-spin' : ''}`} />
           {syncing ? 'Sincronizando...' : 'Sincronizar avaliações'}
         </Button>
       </div>
