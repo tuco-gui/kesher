@@ -13,7 +13,7 @@ export default async function(req: Request) {
     if (action === 'resend_invitation') {
       const inv = await base44.asServiceRole.entities.UserInvitation.get(invitation_id);
       if (!inv || !Array.isArray(inv.client_ids) || !inv.client_ids.includes(client_id)) return Response.json({ error: 'Convite não encontrado' }, { status: 404 });
-      await base44.asServiceRole.users.inviteUser(inv.email, 'user');
+      await base44.asServiceRole.auth.inviteUser(inv.email, 'user');
       return Response.json({ success: true });
     }
     if (action === 'cancel_invitation') {
