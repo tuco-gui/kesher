@@ -9,8 +9,7 @@ export default async function(req: Request) {
     if (action === 'resend_invitation') {
       const invitation = await base44.asServiceRole.entities.UserInvitation.get(invitation_id);
       if (!invitation || invitation.status !== 'pending') return Response.json({ error: 'Convite não está pendente' }, { status: 400 });
-      await base44.asServiceRole.auth.inviteUser(invitation.email, 'user');
-      return Response.json({ success: true, message: 'Convite reenviado' });
+      return Response.json({ success: true, email: invitation.email, message: 'Convite validado para reenvio pelo módulo nativo' });
     }
     if (action === 'cancel_invitation') {
       await base44.asServiceRole.entities.UserInvitation.update(invitation_id, { status: 'revoked' });
