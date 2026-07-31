@@ -16,8 +16,8 @@ function getSecret(name: string): string {
 
 function normalizeUrl(value: string): string {
   if (!value) return '';
-  const withProtocol = /^https?:\\/\\//i.test(value) ? value : 'https://' + value;
-  return withProtocol.replace(/\\/+$/, '');
+  const withProtocol = value.startsWith('http://') || value.startsWith('https://') ? value : 'https://' + value;
+  return withProtocol.replace(/\/+$/, '');
 }
 
 async function updateSupabasePublishedReview(channelId: string, externalReviewId: string, comment: string) {
@@ -31,6 +31,7 @@ async function updateSupabasePublishedReview(channelId: string, externalReviewId
     'Accept-Profile': 'reviewflow',
     'Content-Profile': 'reviewflow',
   };
+
   const mappingResponse = await fetch(
     baseUrl + '/rest/v1/channels?select=id&metadata->>base44_channel_id=eq.' + encodeURIComponent(channelId) + '&limit=1',
     { headers },
@@ -42,7 +43,8 @@ async function updateSupabasePublishedReview(channelId: string, externalReviewId
   if (!mappingResponse.ok || !reviewflowChannelId) return { status: 'mapping_missing' };
 
   const reviewResponse = await fetch(
-    baseUrl + '/rest/v1/reviews?select=id&channel_id=eq.' + encodeURIComponent(reviewflowChannelId) + '&external_review_id=eq.' + encodeURIComponent(externalReviewId) + '&limit=1',
+    baseUrl + '/rest/v1/reviews?select=id&channel_id=eq.' + encodeURIComponent(reviewflowChannelId) +
+      '&external_review_id=eq.' + encodeURIComponent(externalReviewId) + '&limit=1',
     { headers },
   );
   const reviewRaw = await reviewResponse.text();
@@ -66,7 +68,9 @@ async function updateSupabasePublishedReview(channelId: string, externalReviewId
       }),
     },
   );
-  if (!updateResponse.ok) return { status: 'update_failed', detail: (await updateResponse.text()).substring(0, 300) };
+  if (!updateResponse.ok) {
+    return { status: 'update_failed', detail: (await updateResponse.text()).substring(0, 300) };
+  }
   return { status: 'updated', id: reviewflowReviewId };
 }
 
@@ -146,7 +150,7 @@ export default async function(req: Request) {
       auto_responded: true,
       needs_manual_review: false,
     });
-    const reviewflowSync = await updateSupabasePublishedReview(channel_id, review.google_review_id, comment.trim());
+    const reviewflowSync = await updateSupabasePublishedReview(channel.id, review.google_review_id, comment.trim());
 
     return Response.json({
       success: true,
