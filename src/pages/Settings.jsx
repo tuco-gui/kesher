@@ -22,10 +22,12 @@ export default function Settings() {
   const [inventoryingSupabase, setInventoryingSupabase] = useState(false);
   const [readingReviewflow, setReadingReviewflow] = useState(false);
   const [syncingReviewflow, setSyncingReviewflow] = useState(false);
+  const [syncingConfiguration, setSyncingConfiguration] = useState(false);
   const [supabaseResult, setSupabaseResult] = useState(null);
   const [supabaseInventory, setSupabaseInventory] = useState(null);
   const [reviewflowResult, setReviewflowResult] = useState(null);
   const [syncResult, setSyncResult] = useState(null);
+  const [configurationResult, setConfigurationResult] = useState(null);
 
   useEffect(() => {
     (async () => {
@@ -117,6 +119,25 @@ export default function Settings() {
     }
   };
 
+  const handleSyncConfiguration = async () => {
+    setSyncingConfiguration(true);
+    setConfigurationResult(null);
+    try {
+      const response = await base44.functions.invoke('syncTabordaConfiguration');
+      setConfigurationResult(response.data);
+    } catch (error) {
+      const details = error?.response?.data || error?.data || {};
+      setConfigurationResult({
+        success: false,
+        ...details,
+        error: details.message || details.error || error.message,
+        http_status: error?.response?.status,
+      });
+    } finally {
+      setSyncingConfiguration(false);
+    }
+  };
+
   const handleSave = async () => {
     setSaving(true);
     try {
@@ -170,6 +191,7 @@ export default function Settings() {
           <Button variant="outline" onClick={handleInventorySupabase} disabled={inventoryingSupabase || loading} className="w-fit"><Database className="w-4 h-4 mr-2" /> {inventoryingSupabase ? 'Lendo estrutura...' : 'Ler estrutura do Supabase'}</Button>
           <Button variant="outline" onClick={handleReadReviewflow} disabled={readingReviewflow || loading} className="w-fit"><Database className="w-4 h-4 mr-2" /> {readingReviewflow ? 'Lendo ReviewFlow...' : 'Ler dados do ReviewFlow'}</Button>
           <Button variant="outline" onClick={handleSyncReviewflow} disabled={syncingReviewflow || loading} className="w-fit"><Database className="w-4 h-4 mr-2" /> {syncingReviewflow ? 'Sincronizando...' : 'Sincronizar organização e clientes'}</Button>
+          <Button variant="outline" onClick={handleSyncConfiguration} disabled={syncingConfiguration || loading} className="w-fit"><Database className="w-4 h-4 mr-2" /> {syncingConfiguration ? 'Mapeando configuração...' : 'Sincronizar configuração do Taborda'}</Button>
         </div>
         {supabaseResult && (
           <div className={`p-3 rounded-lg text-sm ${supabaseResult.success ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-red-50 text-red-700 border border-red-200'}`}>
@@ -207,6 +229,16 @@ export default function Settings() {
             {syncResult.code ? ` [${syncResult.code}]` : ''}
             {syncResult.success ? (
               <pre className="mt-3 max-h-64 overflow-auto whitespace-pre-wrap rounded bg-white/70 p-2 text-xs">{JSON.stringify({ organization: syncResult.organization || null, owner: syncResult.owner || null, clients: syncResult.clients || [] }, null, 2)}</pre>
+            ) : null}
+          </div>
+        )}
+        {configurationResult && (
+          <div className={`p-3 rounded-lg text-sm mt-3 ${configurationResult.success ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-red-50 text-red-700 border border-red-200'}`}>
+            {configurationResult.success ? '✅ ' : '❌ '}{configurationResult.message || configurationResult.error}
+            {configurationResult.http_status ? ` (Função HTTP ${configurationResult.http_status})` : ''}
+            {configurationResult.code ? ` [${configurationResult.code}]` : ''}
+            {configurationResult.success ? (
+              <pre className="mt-3 max-h-64 overflow-auto whitespace-pre-wrap rounded bg-white/70 p-2 text-xs">{JSON.stringify({ base44_client: configurationResult.base44_client || null, reviewflow_client: configurationResult.reviewflow_client || null, synced: configurationResult.synced || null }, null, 2)}</pre>
             ) : null}
           </div>
         )}
