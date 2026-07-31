@@ -4,15 +4,15 @@ import { Home, Users, BarChart3, MessageCircle, Menu, X, UserCog, Settings } fro
 import { useAuth } from '@/lib/AuthContext';
 
 const baseNavItems = [
-  { label: "Início", path: "/", icon: Home },
-  { label: "Clientes", path: "/clients", icon: Users },
-  { label: "Relatórios", path: "/dashboard", icon: BarChart3 },
-];
+{ label: "Início", path: "/", icon: Home },
+{ label: "Clientes", path: "/clients", icon: Users },
+{ label: "Relatórios", path: "/dashboard", icon: BarChart3 }];
+
 
 const adminNavItems = [
-  { label: "Usuários", path: "/users", icon: UserCog },
-  { label: "Configurações", path: "/settings", icon: Settings },
-];
+{ label: "Usuários", path: "/users", icon: UserCog },
+{ label: "Configurações", path: "/settings", icon: Settings }];
+
 
 export default function Layout() {
   const location = useLocation();
@@ -23,42 +23,42 @@ export default function Layout() {
 
   const isActive = (path) => path === "/" ? location.pathname === "/" : location.pathname.startsWith(path);
 
-  const sidebarContent = (
-    <>
+  const sidebarContent =
+  <>
       <div className="p-6 border-b border-sidebar-border">
         <div className="flex items-center gap-3">
           <div className="p-2.5 bg-sidebar-accent rounded-xl">
             <MessageCircle className="w-5 h-5 text-sidebar-foreground" />
           </div>
           <div>
-            <h1 className="font-bold text-sm leading-tight text-sidebar-foreground">ReviewFlow Pro</h1>
+            <h1 className="font-bold text-sm leading-tight text-sidebar-foreground">KESHER</h1>
             <p className="text-xs text-sidebar-foreground/50">Auto-Reply</p>
           </div>
         </div>
       </div>
       <nav className="flex-1 p-4 space-y-1">
-        {navItems.map((item) => (
-          <Link
-            key={item.path}
-            to={item.path}
-            onClick={() => setMobileOpen(false)}
-            className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
-              isActive(item.path)
-                ? "bg-sidebar-accent text-sidebar-foreground"
-                : "text-sidebar-foreground/60 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground"
-            }`}
-          >
+        {navItems.map((item) =>
+      <Link
+        key={item.path}
+        to={item.path}
+        onClick={() => setMobileOpen(false)}
+        className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors ${
+        isActive(item.path) ?
+        "bg-sidebar-accent text-sidebar-foreground" :
+        "text-sidebar-foreground/60 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground"}`
+        }>
+        
             <item.icon className="w-4 h-4" />
             {item.label}
           </Link>
-        ))}
+      )}
       </nav>
       <div className="p-4 border-t border-sidebar-border">
         <p className="text-xs text-sidebar-foreground/40">Google Business Profile</p>
         <p className="text-xs text-sidebar-foreground/40">Review Auto-Reply Manager</p>
       </div>
-    </>
-  );
+    </>;
+
 
   return (
     <div className="min-h-screen bg-background">
@@ -76,18 +76,18 @@ export default function Layout() {
         </button>
       </header>
 
-      {mobileOpen && (
-        <div className="md:hidden fixed inset-0 z-40">
+      {mobileOpen &&
+      <div className="md:hidden fixed inset-0 z-40">
           <div className="absolute inset-0 bg-black/50" onClick={() => setMobileOpen(false)} />
           <aside className="absolute left-0 top-0 bottom-0 w-64 bg-sidebar flex-col flex">{sidebarContent}</aside>
         </div>
-      )}
+      }
 
       <main className="md:ml-64 pt-14 md:pt-0 min-h-screen">
         <div className="p-4 md:p-8 max-w-7xl mx-auto">
           <Outlet />
         </div>
       </main>
-    </div>
-  );
+    </div>);
+
 }
