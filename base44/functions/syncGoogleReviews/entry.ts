@@ -35,6 +35,96 @@ function filterParam(name: string, value: string): string {
   return encodeURIComponent(name) + '=eq.' + encodeURIComponent(value);
 }
 
+async function loadReviewflowContext(baseUrl: string, serviceKey: string, clientId: string, channelId: string) {
+  const organization = await supabaseRequest(baseUrl, serviceKey, 'organizations?select=id&slug=eq.figueira-marketing&limit=1');
+  const organizationId = organization.data?.[0]?.id;
+  if (!organization.response.ok || !organizationId) return { error: 'organization_not_found' };
+
+  const client = await supabaseRequest(
+    baseUrl,
+    serviceKey,
+    'clients?select=id,organization_id&' + filterParam('settings->>base44_client_id', clientId) + '&limit=1',
+  );
+  const clientRecord = client.data?.[0];
+  if (!client.response.ok || !clientRecord) return { error: 'client_not_found' };
+
+  const channel = await supabaseRequest(
+    baseUrl,
+    serviceKey,
+    'channels?select=id&' + filterParam('metadata->>base44_channel_id', channelId) + '&limit=1',
+  );
+  const channelIdInReviewflow = channel.data?.[0]?.id;
+  if (!channel.response.ok || !channelIdInReviewflow) return { error: 'channel_not_found' };
+
+  return {
+    organization_id: organizationId,
+    client_id: clientRecord.id,
+    channel_id: channelIdInReviewflow,
+  };
+}
+
+async function syncOneReviewToReviewflow(baseUrl: string, serviceKey: string, context: any, item: any) {
+  const externalId = item.id || item.reviewId;
+  const rating = Number(item.rating || 0);
+  const created = item.created || item.created_at || item.createTime || null;
+  const hasReply = Boolean(item.hasReply || item.reply?.text);
+  const payload = {
+    organization_id: context.organization_id,
+    client_id: context.client_id,
+    channel_id: context.channel_id,
+    external_review_id: externalId,
+    rating,
+    reviewer_name: item.reviewer?.name || item.reviewer_name || null,
+    comment: item.text || item.comment || null,
+    sentiment: rating >= 4 ? 'positive' : rating === 3 ? 'neutral' : 'negative',
+    response_status: hasReply ? 'posted' : 'pending',
+    response_mode: hasReply ? 'existing' : 'pending',
+    response_text: item.reply?.text || null,
+    reviewed_at: created,
+    published_at: item.reply?.created || null,
+    source_payload: item,
+    updated_at: new Date().toISOString(),
+  };
+
+  const existing = await supabaseRequest(
+    baseUrl,
+    serviceKey,
+    'reviews?select=id&' + filterParam('channel_id', context.channel_id) +
+      '&' + filterParam('external_review_id', externalId) + '&limit=1',
+  );
+  if (!existing.response.ok) throw new Error('Falha ao consultar reviewflow.reviews');
+
+  if (existing.data?.[0]?.id) {
+    const updated = await supabaseRequest(
+      baseUrl,
+      serviceKey,
+      'reviews?id=eq.' + encodeURIComponent(existing.data[0].id),
+      {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+        body: JSON.stringify(payload),
+      },
+    );
+    if (!updated.response.ok) throw new Error('Falha ao atualizar reviewflow.reviews');
+    return 'updated';
+  }
+
+  const createdResult = await supabaseRequest(
+    baseUrl,
+    serviceKey,
+    'reviews',
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+      body: JSON.stringify(payload),
+    },
+  );
+  if (!createdResult.response.ok) {
+    throw new Error('Falha ao criar reviewflow.reviews: ' + createdResult.raw.substring(0, 250));
+  }
+  return 'created';
+}
+
 function getReviewStatus(review) {
   return review.hasReply || review.reply?.text ? 'posted' : 'pending';
 }
@@ -101,6 +191,20 @@ export default async function(req) {
 
     const client = await base44.asServiceRole.entities.Client.get(client_id);
     const headers = { Authorization: `Bearer ${apiToken}` };
+
+    const supabaseUrl = normalizeUrl(getSecret('SUPABASE_URL'));
+    const supabaseServiceKey = getSecret('SUPABASE_SERVICE_ROLE_KEY');
+    let reviewflowContext = null;
+    let reviewflowSync = { status: 'not_configured', created: 0, updated: 0, failed: 0, error: null };
+    if (supabaseUrl && supabaseServiceKey) {
+      reviewflowContext = await loadReviewflowContext(supabaseUrl, supabaseServiceKey, client_id, channel_id);
+      if (reviewflowContext.error) {
+        reviewflowSync = { status: 'skipped', created: 0, updated: 0, failed: 0, error: reviewflowContext.error };
+        reviewflowContext = null;
+      } else {
+        reviewflowSync.status = 'synced';
+      }
+    }
     const allReviews = [];
     let cursor = '';
     let pages = 0;
@@ -157,6 +261,16 @@ export default async function(req) {
         await base44.asServiceRole.entities.Review.create(payload);
         created += 1;
       }
+
+      if (reviewflowContext) {
+        try {
+          const result = await syncOneReviewToReviewflow(supabaseUrl, supabaseServiceKey, reviewflowContext, item);
+          reviewflowSync[result] += 1;
+        } catch (syncError) {
+          reviewflowSync.failed += 1;
+          reviewflowSync.error = syncError instanceof Error ? syncError.message : String(syncError);
+        }
+      }
     }
 
     await base44.asServiceRole.entities.Channel.update(channel_id, {
@@ -176,6 +290,7 @@ export default async function(req) {
       created,
       updated,
       pages,
+      reviewflow_sync: reviewflowSync,
     });
   } catch (error) {
     return Response.json({
