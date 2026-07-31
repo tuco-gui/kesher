@@ -12,7 +12,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { UserPlus, Trash2 } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 
-const roleBadge = { admin: 'bg-blue-50 text-blue-700 border-blue-200', user: 'bg-slate-100 text-slate-600 border-slate-200' };
+const roleBadge = { admin: 'bg-red-50 text-red-700 border-red-200', user: 'bg-slate-100 text-slate-600 border-slate-200' };
 
 export default function Usuarios() {
   const { user: currentUser } = useAuth();
@@ -30,10 +30,11 @@ export default function Usuarios() {
   const load = async () => {
     setLoading(true);
     try {
-      const [u, c] = await Promise.all([
-        base44.entities.User.list(),
+      const [userResponse, c] = await Promise.all([
+        base44.functions.invoke('listAppUsers'),
         base44.entities.Client.list('-created_date', 200),
       ]);
+      const u = userResponse.data?.users || [];
       setUsers(u);
       setClients(c);
     } catch (e) { console.error(e); }
