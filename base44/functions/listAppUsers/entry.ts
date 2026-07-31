@@ -8,11 +8,16 @@ export default async function(req: Request) {
       return Response.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const users = await base44.asServiceRole.entities.User.list('-created_date', 500);
-    return Response.json({
-      success: true,
-      users: Array.isArray(users) ? users : [],
-    });
+    const [users, clients] = await Promise.all([
+      base44.asServiceRole.entities.User.list('-created_date', 500),
+      base44.asServiceRole.entities.Client.list('-created_date', 500),
+    ]);
+    const clientRows = Array.isArray(clients) ? clients : [];
+    const enrichedUsers = (Array.isArray(users) ? users : []).map((user: any) => ({
+      ...user,
+      assigned_clients: clientRows.filter((client: any) => client.assigned_user_id === user.id).map((client: any) => ({ id: client.id, name: client.name })),
+    }));
+    return Response.json({ success: true, users: enrichedUsers });
   } catch (error) {
     return Response.json({
       success: false,
