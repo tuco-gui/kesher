@@ -65,7 +65,6 @@ export default function ClientLayout() {
 
   const handleDelete = async () => {
     try {
-      await base44.entities.Review.deleteMany({ client_id: id });
       await base44.entities.Channel.deleteMany({ client_id: id });
       await base44.entities.Integration.deleteMany({ client_id: id });
       await base44.entities.Automation.deleteMany({ client_id: id });
