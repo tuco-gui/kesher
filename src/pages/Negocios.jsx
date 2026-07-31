@@ -37,7 +37,6 @@ export default function Negocios() {
     if (!deleteTarget) return;
     setDeleting(true);
     try {
-      await base44.entities.Review.deleteMany({ business_id: deleteTarget.id });
       await base44.entities.BusinessProfile.delete(deleteTarget.id);
       toast({ title: 'Negócio excluído', description: `${deleteTarget.name} foi removido.` });
       setDeleteTarget(null);
