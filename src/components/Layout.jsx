@@ -27,9 +27,9 @@ export default function Layout() {
   <>
       <div className="p-6 border-b border-sidebar-border">
         <div className="flex items-center gap-3">
-          <div className="p-2.5 bg-sidebar-accent rounded-xl hidden">
-            <MessageCircle className="w-5 h-5 text-sidebar-foreground" />
-          </div>
+          
+
+        
           <div>
             <h1 className="font-bold text-sm leading-tight text-sidebar-foreground">KESHER</h1>
             <p className="text-xs text-sidebar-foreground/50">Hub de automações sociais</p>
