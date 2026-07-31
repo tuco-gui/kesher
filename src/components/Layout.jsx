@@ -32,7 +32,7 @@ export default function Layout() {
           </div>
           <div>
             <h1 className="font-bold text-sm leading-tight text-sidebar-foreground">KESHER</h1>
-            <p className="text-xs text-sidebar-foreground/50">Auto-Reply</p>
+            <p className="text-xs text-sidebar-foreground/50">Hub de automações sociais</p>
           </div>
         </div>
       </div>
@@ -54,8 +54,7 @@ export default function Layout() {
       )}
       </nav>
       <div className="p-4 border-t border-sidebar-border">
-        <p className="text-xs text-sidebar-foreground/40">Google Business Profile</p>
-        <p className="text-xs text-sidebar-foreground/40">Review Auto-Reply Manager</p>
+        <p className="text-xs text-sidebar-foreground/40">By Figueira Marketing</p>
       </div>
     </>;
 
@@ -69,7 +68,7 @@ export default function Layout() {
       <header className="md:hidden fixed top-0 left-0 right-0 h-14 bg-sidebar text-sidebar-foreground z-50 flex items-center justify-between px-4">
         <div className="flex items-center gap-2">
           <MessageCircle className="w-5 h-5" />
-          <span className="font-bold text-sm">ReviewFlow Pro</span>
+          <span className="font-bold text-sm">Kesher</span>
         </div>
         <button onClick={() => setMobileOpen(!mobileOpen)} className="p-1">
           {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
