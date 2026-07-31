@@ -119,6 +119,25 @@ export default async function(req: Request) {
       reviews = await base44.asServiceRole.entities.Review.filter({ channel_id }, '-created_date', 5000);
     }
 
+    // As flags de bloqueio e a resposta manual são mantidas no Base44; sobreponha-as
+    // por ID externo mesmo quando o conteúdo principal vier do Supabase.
+    const localReviews = await base44.asServiceRole.entities.Review.filter({ channel_id }, '-created_date', 5000);
+    const localByShortId = new Map((localReviews || []).map((item: any) => [
+      String(item.google_review_id || '').split('/').pop(), item,
+    ]));
+    reviews = reviews.map((review: any) => {
+      const key = String(review.external_review_id || review.google_review_id || review.id || '').split('/').pop();
+      const local = localByShortId.get(key);
+      if (!local) return review;
+      return {
+        ...review,
+        do_not_reply: local.do_not_reply === true,
+        exclusion_reason: local.exclusion_reason || '',
+        generated_response: local.generated_response || review.response_text || review.generated_response || '',
+        response_status: local.response_status || review.response_status || 'pending',
+      };
+    });
+
     const deduplicated = new Map();
     for (const review of reviews) {
       const rawId = review.external_review_id || review.google_review_id || review.id;
