@@ -20,8 +20,10 @@ export default function Settings() {
   const [saving, setSaving] = useState(false);
   const [testingSupabase, setTestingSupabase] = useState(false);
   const [inventoryingSupabase, setInventoryingSupabase] = useState(false);
+  const [readingReviewflow, setReadingReviewflow] = useState(false);
   const [supabaseResult, setSupabaseResult] = useState(null);
   const [supabaseInventory, setSupabaseInventory] = useState(null);
+  const [reviewflowResult, setReviewflowResult] = useState(null);
 
   useEffect(() => {
     (async () => {
@@ -72,6 +74,25 @@ export default function Settings() {
       });
     } finally {
       setInventoryingSupabase(false);
+    }
+  };
+
+  const handleReadReviewflow = async () => {
+    setReadingReviewflow(true);
+    setReviewflowResult(null);
+    try {
+      const response = await base44.functions.invoke('supabaseReviewflow');
+      setReviewflowResult(response.data);
+    } catch (error) {
+      const details = error?.response?.data || error?.data || {};
+      setReviewflowResult({
+        success: false,
+        ...details,
+        error: details.message || details.error || error.message,
+        http_status: error?.response?.status,
+      });
+    } finally {
+      setReadingReviewflow(false);
     }
   };
 
@@ -126,6 +147,7 @@ export default function Settings() {
           <Button onClick={handleSave} disabled={saving || loading} className="w-fit"><Save className="w-4 h-4 mr-2" /> {saving ? 'Salvando...' : 'Salvar Configurações'}</Button>
           <Button variant="outline" onClick={handleTestSupabase} disabled={testingSupabase || loading} className="w-fit"><Database className="w-4 h-4 mr-2" /> {testingSupabase ? 'Testando Supabase...' : 'Testar Supabase'}</Button>
           <Button variant="outline" onClick={handleInventorySupabase} disabled={inventoryingSupabase || loading} className="w-fit"><Database className="w-4 h-4 mr-2" /> {inventoryingSupabase ? 'Lendo estrutura...' : 'Ler estrutura do Supabase'}</Button>
+          <Button variant="outline" onClick={handleReadReviewflow} disabled={readingReviewflow || loading} className="w-fit"><Database className="w-4 h-4 mr-2" /> {readingReviewflow ? 'Lendo ReviewFlow...' : 'Ler dados do ReviewFlow'}</Button>
         </div>
         {supabaseResult && (
           <div className={`p-3 rounded-lg text-sm ${supabaseResult.success ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-red-50 text-red-700 border border-red-200'}`}>
@@ -143,6 +165,16 @@ export default function Settings() {
             {supabaseInventory.tables?.length ? ` ${supabaseInventory.tables.join(', ')}` : ''}
             {supabaseInventory.structures?.length ? (
               <pre className="mt-3 max-h-64 overflow-auto whitespace-pre-wrap rounded bg-white/70 p-2 text-xs">{JSON.stringify(supabaseInventory.structures, null, 2)}</pre>
+            ) : null}
+          </div>
+        )}
+        {reviewflowResult && (
+          <div className={`p-3 rounded-lg text-sm mt-3 ${reviewflowResult.success ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-red-50 text-red-700 border border-red-200'}`}>
+            {reviewflowResult.success ? '✅ ' : '❌ '}{reviewflowResult.message || reviewflowResult.error}
+            {reviewflowResult.http_status ? ` (Função HTTP ${reviewflowResult.http_status})` : ''}
+            {reviewflowResult.code ? ` [${reviewflowResult.code}]` : ''}
+            {reviewflowResult.success ? (
+              <pre className="mt-3 max-h-64 overflow-auto whitespace-pre-wrap rounded bg-white/70 p-2 text-xs">{JSON.stringify({ organizations: reviewflowResult.organizations || [], clients: reviewflowResult.clients || [] }, null, 2)}</pre>
             ) : null}
           </div>
         )}
