@@ -179,7 +179,7 @@ export default function Settings() {
   return (
     <div>
       <h1 className="text-2xl font-bold tracking-tight mb-1">Configurações</h1>
-      <p className="text-muted-foreground mb-6">Integrações globais e preferências da conta</p>
+      <p className="text-muted-foreground mb-6">Integrações e preferências técnicas do sistema</p>
 
       <div className="grid gap-6 max-w-2xl mb-8">
         <Card className="p-6">
@@ -283,6 +283,7 @@ export default function Settings() {
         )}
       </div>
 
+      <div className="mb-3"><h2 className="text-lg font-semibold">Meu perfil</h2><p className="text-sm text-muted-foreground">Dados da sua sessão e acesso atual.</p></div>
       <Card className="p-6 max-w-2xl">
         <div className="flex items-center gap-3 mb-4">
           <div className="p-2.5 bg-primary/10 rounded-xl"><User className="w-5 h-5 text-primary" /></div>
