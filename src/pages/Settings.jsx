@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/lib/AuthContext';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -10,7 +11,10 @@ import { useToast } from '@/components/ui/use-toast';
 
 export default function Settings() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const { toast } = useToast();
+  const isAgencyAdmin = user?.role === 'admin' && (!user?.account_role || user.account_role === 'agency_owner');
+  const [workspace, setWorkspace] = useState({ clients: [], integrations: [] });
   const [settingsId, setSettingsId] = useState(null);
   const [zernioToken, setZernioToken] = useState('');
   const [evolutionKey, setEvolutionKey] = useState('');
@@ -34,16 +38,20 @@ export default function Settings() {
   useEffect(() => {
     (async () => {
       try {
-        const settings = await base44.entities.AppSettings.list(null, 10);
-        if (settings.length > 0) {
-          setSettingsId(settings[0].id);
-          setZernioToken(settings[0].zernio_api_token || '');
-          setEvolutionKey(settings[0].evolution_api_key || '');
+        const response = await base44.functions.invoke('getAccessibleWorkspace');
+        setWorkspace(response.data || { clients: [], integrations: [] });
+        if (isAgencyAdmin) {
+          const settings = await base44.entities.AppSettings.list(null, 10);
+          if (settings.length > 0) {
+            setSettingsId(settings[0].id);
+            setZernioToken(settings[0].zernio_api_token || '');
+            setEvolutionKey(settings[0].evolution_api_key || '');
+          }
         }
       } catch (e) { console.error(e); }
       setLoading(false);
     })();
-  }, []);
+  }, [isAgencyAdmin]);
 
   const handleTestSupabase = async () => {
     setTestingSupabase(true);
@@ -181,6 +189,7 @@ export default function Settings() {
       <h1 className="text-2xl font-bold tracking-tight mb-1">Configurações</h1>
       <p className="text-muted-foreground mb-6">Integrações e preferências técnicas do sistema</p>
 
+      {isAgencyAdmin ? (
       <div className="mb-3"><h2 className="text-lg font-semibold">Integrações do sistema</h2><p className="text-sm text-muted-foreground">Credenciais e conexões usadas pelas automações.</p></div>
       <div className="grid gap-6 max-w-2xl mb-8">
         <Card className="p-6">
@@ -283,6 +292,25 @@ export default function Settings() {
           </div>
         )}
       </div>
+      ) : (
+        <Card className="p-6 max-w-2xl mb-8">
+          <div className="flex items-center gap-3 mb-4">
+            <div className="p-2.5 bg-primary/10 rounded-xl"><Plug className="w-5 h-5 text-primary" /></div>
+            <div><h2 className="font-semibold">Integrações da empresa</h2><p className="text-sm text-muted-foreground">Conexões disponíveis para os negócios autorizados.</p></div>
+          </div>
+          <div className="space-y-2 mb-4">
+            {(workspace.integrations || []).length > 0 ? workspace.integrations.map(integration => (
+              <div key={integration.id} className="flex items-center justify-between rounded-lg border p-3 text-sm">
+                <span className="font-medium">{integration.provider || integration.type || 'Integração'}</span>
+                <span className="text-emerald-600">{integration.status || 'conectado'}</span>
+              </div>
+            )) : <p className="text-sm text-muted-foreground">Nenhuma conexão cadastrada para esta empresa.</p>}
+          </div>
+          <Button variant="outline" onClick={() => workspace.clients?.[0]?.id && navigate('/client/' + workspace.clients[0].id)}>
+            Adicionar conexão
+          </Button>
+        </Card>
+      )}
 
       <div className="mb-3"><h2 className="text-lg font-semibold">Meu perfil</h2><p className="text-sm text-muted-foreground">Dados da sua sessão e acesso atual.</p></div>
       <Card className="p-6 max-w-2xl">
