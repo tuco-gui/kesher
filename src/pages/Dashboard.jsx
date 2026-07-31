@@ -65,10 +65,10 @@ export default function Dashboard() {
     <div>
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">{agencyAdmin ? 'Visão geral da agência' : 'Visão geral da empresa'}</h1>
-          <p className="text-muted-foreground mt-1">{agencyAdmin ? 'Acompanhe seus negócios e canais conectados' : 'Acompanhe seus negócios e canais autorizados'}</p>
+          <h1 className="text-2xl font-bold tracking-tight">{agencyAdmin ? 'Contas da agência' : 'Negócios da empresa'}</h1>
+          <p className="text-muted-foreground mt-1">{agencyAdmin ? 'Gerencie empresas, negócios e canais conectados' : 'Gerencie os negócios e canais autorizados para este acesso'}</p>
         </div>
-        {agencyAdmin && <Button onClick={() => setDialogOpen(true)}><Plus className="w-4 h-4 mr-2" /> Novo Negócio</Button>}
+        {agencyAdmin && <Button onClick={() => setDialogOpen(true)}><Plus className="w-4 h-4 mr-2" /> Nova conta</Button>}
       </div>
 
       {loading ? (
@@ -114,9 +114,9 @@ export default function Dashboard() {
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent>
-          <DialogHeader><DialogTitle>Novo Cliente</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>Nova conta</DialogTitle></DialogHeader>
           <div className="space-y-4 py-4">
-            <div><Label>Nome do Cliente</Label><Input value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="Nome do negócio" /></div>
+            <div><Label>Nome da empresa ou negócio</Label><Input value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="Nome do negócio" /></div>
             <div><Label>Email</Label><Input type="email" value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} /></div>
             <div><Label>Telefone</Label><Input value={form.phone} onChange={e => setForm({ ...form, phone: e.target.value })} /></div>
             <div>
