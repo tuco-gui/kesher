@@ -316,7 +316,7 @@ export default async function(req) {
 
       if (reviewflowContext) {
         try {
-          const result = await syncOneReviewToReviewflow(supabaseUrl, supabaseServiceKey, reviewflowContext, item);
+          const result = await syncOneReviewToReviewflow(supabaseUrl, supabaseServiceKey, reviewflowContext, normalizedItem);
           reviewflowSync[result] += 1;
         } catch (syncError) {
           reviewflowSync.failed += 1;
