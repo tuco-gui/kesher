@@ -21,37 +21,69 @@ export default async function(req) {
     const accountId = creds.account_id;
     if (!apiToken) return Response.json({ error: 'Token da API Zernio não configurado na integração' }, { status: 400 });
 
-    let resp;
+    const apiBase = 'https://zernio.com/api';
+    const authHeaders = { Authorization: `Bearer ${apiToken}` };
+    let accounts = [];
+
     if (accountId) {
-      resp = await fetch(`https://api.zernio.com.br/v1/accounts/${accountId}/locations`, {
-        headers: { Authorization: `Bearer ${apiToken}` },
-      });
+      accounts = [{ id: accountId }];
     } else {
-      resp = await fetch('https://api.zernio.com.br/v1/locations', {
-        headers: { Authorization: `Bearer ${apiToken}` },
-      });
+      const accountsResponse = await fetch(`${apiBase}/v1/accounts`, { headers: authHeaders });
+      const accountsRaw = await accountsResponse.text();
+      let accountsData;
+      try { accountsData = accountsRaw ? JSON.parse(accountsRaw) : null; } catch { accountsData = null; }
+
+      if (!accountsResponse.ok) {
+        return Response.json({
+          error: `Erro ao buscar contas Zernio: HTTP ${accountsResponse.status}`,
+          detail: accountsRaw.substring(0, 300),
+        }, { status: accountsResponse.status });
+      }
+
+      accounts = Array.isArray(accountsData)
+        ? accountsData
+        : (accountsData?.accounts || accountsData?.data || accountsData?.items || []);
     }
 
-    if (!resp.ok) {
-      const detail = await resp.text();
-      return Response.json({
-        error: `Erro ao buscar locations: HTTP ${resp.status}`,
-        detail: detail.substring(0, 300),
-      }, { status: resp.status });
+    const locations = [];
+    for (const account of accounts) {
+      const resolvedAccountId = account.id || account._id || account.account_id || account.accountId;
+      if (!resolvedAccountId) continue;
+
+      const locationsResponse = await fetch(
+        `${apiBase}/v1/accounts/${encodeURIComponent(resolvedAccountId)}/gmb-locations?limit=500`,
+        { headers: authHeaders },
+      );
+      const locationsRaw = await locationsResponse.text();
+      let locationsData;
+      try { locationsData = locationsRaw ? JSON.parse(locationsRaw) : null; } catch { locationsData = null; }
+
+      if (!locationsResponse.ok) {
+        return Response.json({
+          error: `Erro ao buscar locations da conta ${resolvedAccountId}: HTTP ${locationsResponse.status}`,
+          detail: locationsRaw.substring(0, 300),
+        }, { status: locationsResponse.status });
+      }
+
+      const raw = Array.isArray(locationsData)
+        ? locationsData
+        : (locationsData?.locations || locationsData?.data || locationsData?.items || []);
+
+      for (const loc of raw) {
+        const locationId = loc.id || loc.location_id || loc.place_id;
+        if (!locationId) continue;
+        locations.push({
+          account_id: resolvedAccountId,
+          account_name: account.name || account.account_name || account.display_name || '',
+          display_name: loc.name || loc.display_name || loc.location_name || '',
+          location_id: locationId,
+          location_name: loc.name || loc.location_name || '',
+          address: loc.address || loc.formatted_address || '',
+        });
+      }
     }
 
-    const data = await resp.json();
-    const raw = Array.isArray(data) ? data : (data.locations || data.data || data.items || []);
-
-    const locations = raw.map(loc => ({
-      account_id: accountId || loc.account_id || loc.accountId || '',
-      display_name: loc.display_name || loc.name || loc.location_name || '',
-      location_id: loc.location_id || loc.id || loc.place_id || '',
-      location_name: loc.location_name || loc.name || '',
-      address: loc.address || loc.formatted_address || '',
-    })).filter(l => l.location_id);
-
-    return Response.json({ locations });
+    return Response.json({ locations, account_count: accounts.length });
   } catch (error) {
     return Response.json({
       error: error instanceof Error ? error.message : String(error || 'Erro desconhecido'),
