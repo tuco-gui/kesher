@@ -295,11 +295,12 @@ export default async function(req) {
     let created = 0;
     let updated = 0;
     for (const item of allReviews) {
-      const reviewId = item.id || item.reviewId;
+      const reviewId = canonicalReviewId(item.id || item.reviewId, accountId, locationId);
       const rating = Number(item.rating || 0);
       if (!reviewId || rating < 1 || rating > 5) continue;
 
-      const payload = normalizeReview({ ...item, id: reviewId }, channel, client);
+      const normalizedItem = { ...item, id: reviewId };
+      const payload = normalizeReview(normalizedItem, channel, client);
       const existing = await base44.asServiceRole.entities.Review.filter({
         channel_id,
         google_review_id: reviewId,
