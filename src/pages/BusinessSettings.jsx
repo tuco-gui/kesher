@@ -63,7 +63,6 @@ export default function BusinessSettings() {
 
   const handleDelete = async () => {
     try {
-      await base44.entities.Review.deleteMany({ business_id: id });
       await base44.entities.BusinessProfile.delete(id);
       toast({ title: 'Negócio excluído', description: `${business.name} foi removido.` });
       navigate('/negocios');
