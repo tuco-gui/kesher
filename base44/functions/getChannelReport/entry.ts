@@ -1,68 +1,123 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
+import { secrets } from 'base44:runtime';
 
-export default async function(req) {
+function getSecret(name: string): string {
+  try {
+    const value = secrets.get(name);
+    return typeof value === 'string' ? value.trim() : '';
+  } catch {
+    return '';
+  }
+}
+
+function normalizeUrl(value: string): string {
+  if (!value) return '';
+  const withProtocol = /^https?:\/\//i.test(value) ? value : 'https://' + value;
+  return withProtocol.replace(/\/+$/, '');
+}
+
+function inDateRange(value: string | null, fromDate: string | null, toDate: string | null): boolean {
+  if (!value) return false;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return false;
+  if (fromDate && date < new Date(fromDate + 'T00:00:00.000Z')) return false;
+  if (toDate && date > new Date(toDate + 'T23:59:59.999Z')) return false;
+  return true;
+}
+
+function mapReview(review: any, clientName = '') {
+  const reviewedAt = review.reviewed_at || review.review_date || review.created_date || null;
+  const responseText = review.response_text || review.generated_response || '';
+  return {
+    id: review.id,
+    client_id: review.client_id,
+    channel_id: review.channel_id,
+    client_name: clientName,
+    google_review_id: review.external_review_id || review.google_review_id,
+    rating: Number(review.rating || 0),
+    reviewer_name: review.reviewer_name || '',
+    comment: review.comment || '',
+    response_status: review.response_status || 'pending',
+    generated_response: responseText,
+    response_text: responseText,
+    reviewed_at: reviewedAt,
+    review_date: reviewedAt,
+    created_date: reviewedAt,
+  };
+}
+
+async function readSupabase(baseUrl: string, serviceKey: string, path: string) {
+  const response = await fetch(baseUrl + '/rest/v1/' + path, {
+    headers: {
+      apikey: serviceKey,
+      Authorization: 'Bearer ' + serviceKey,
+      'Accept-Profile': 'reviewflow',
+    },
+  });
+  const raw = await response.text();
+  let data: any = null;
+  try { data = raw ? JSON.parse(raw) : null; } catch { data = null; }
+  return { response, data, raw };
+}
+
+export default async function(req: Request) {
   try {
     const base44 = createClientFromRequest(req);
     const user = await base44.auth.me();
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
     const body = await req.json();
-    const { client_id, period } = body;
-    if (!client_id) return Response.json({ error: 'client_id is required' }, { status: 400 });
-
-    const reviews = await base44.asServiceRole.entities.Review.filter({ client_id }, '-created_date', 500);
-
-    const now = new Date();
-    let filtered = reviews;
-    if (period === 'today') {
-      const todayStr = now.toDateString();
-      filtered = reviews.filter(r => r.created_date && new Date(r.created_date).toDateString() === todayStr);
-    } else if (period === '7d') {
-      const cutoff = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-      filtered = reviews.filter(r => r.created_date && new Date(r.created_date) >= cutoff);
-    } else if (period === '15d') {
-      const cutoff = new Date(now.getTime() - 15 * 24 * 60 * 60 * 1000);
-      filtered = reviews.filter(r => r.created_date && new Date(r.created_date) >= cutoff);
-    } else if (period === '30d') {
-      const cutoff = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
-      filtered = reviews.filter(r => r.created_date && new Date(r.created_date) >= cutoff);
+    const { client_id, channel_id, from_date = null, to_date = null } = body;
+    if (!client_id || !channel_id) {
+      return Response.json({ error: 'client_id e channel_id são obrigatórios' }, { status: 400 });
     }
 
-    const total = filtered.length;
-    const responded = filtered.filter(r => r.response_status === 'posted' || r.response_status === 'generated').length;
-    const unresponded = total - responded;
-    const avgRating = total > 0 ? (filtered.reduce((sum, r) => sum + (r.rating || 0), 0) / total) : 0;
-    const distribution = [1, 2, 3, 4, 5].map(star => ({ star, count: filtered.filter(r => r.rating === star).length }));
+    const channel = await base44.asServiceRole.entities.Channel.get(channel_id);
+    if (!channel || channel.client_id !== client_id) {
+      return Response.json({ error: 'Canal não encontrado para este cliente' }, { status: 404 });
+    }
+    const client = await base44.asServiceRole.entities.Client.get(client_id);
+    const allowed = user.role === 'admin'
+      || client?.assigned_user_id === user.id
+      || client?.owner_email === user.email;
+    if (!allowed) return Response.json({ error: 'Sem permissão para este cliente' }, { status: 403 });
 
-    let insights = { top_compliments: [], top_complaints: [] };
-    if (filtered.length >= 3) {
-      const comments = filtered.map(r => `${r.rating}★: ${r.comment || '(sem comentário)'}`).join('\n');
-      try {
-        const llmResult = await base44.integrations.Core.InvokeLLM({
-          prompt: `Analise as seguintes avaliações de um negócio e identifique os principais elogios e reclamações. Seja conciso (máx 3 itens cada). Responda em português.\n\nAvaliações:\n${comments}`,
-          response_json_schema: {
-            type: "object",
-            properties: {
-              top_compliments: { type: "array", items: { type: "string" } },
-              top_complaints: { type: "array", items: { type: "string" } }
-            }
-          }
-        });
-        insights = llmResult;
-      } catch (e) {
-        console.error('LLM error:', e);
+    const supabaseUrl = normalizeUrl(getSecret('SUPABASE_URL'));
+    const serviceKey = getSecret('SUPABASE_SERVICE_ROLE_KEY');
+    let reviews: any[] = [];
+    let source = 'base44';
+
+    if (supabaseUrl && serviceKey) {
+      const mapping = await readSupabase(
+        supabaseUrl,
+        serviceKey,
+        'channels?select=id&metadata->>base44_channel_id=eq.' + encodeURIComponent(channel_id) + '&limit=1',
+      );
+      const reviewflowChannelId = mapping.data?.[0]?.id;
+      if (mapping.response.ok && reviewflowChannelId) {
+        const result = await readSupabase(
+          supabaseUrl,
+          serviceKey,
+          'reviews?select=*&channel_id=eq.' + encodeURIComponent(reviewflowChannelId) + '&order=reviewed_at.asc&limit=5000',
+        );
+        if (!result.response.ok) {
+          return Response.json({ error: 'Falha ao ler avaliações históricas no Supabase', detail: result.raw.substring(0, 300) }, { status: 502 });
+        }
+        reviews = Array.isArray(result.data) ? result.data : [];
+        source = 'supabase';
       }
     }
 
-    return Response.json({
-      total,
-      responded,
-      unresponded,
-      avg_rating: Math.round(avgRating * 10) / 10,
-      distribution,
-      insights,
-    });
+    if (source === 'base44') {
+      reviews = await base44.asServiceRole.entities.Review.filter({ channel_id }, '-created_date', 5000);
+    }
+
+    const mapped = reviews
+      .map(review => mapReview(review, client?.name || ''))
+      .filter(review => !from_date && !to_date ? true : inDateRange(review.reviewed_at, from_date, to_date));
+
+    return Response.json({ source, client_id, channel_id, from_date, to_date, reviews: mapped, total: mapped.length });
   } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+    return Response.json({ error: error instanceof Error ? error.message : String(error || 'Erro desconhecido') }, { status: 500 });
   }
 }
