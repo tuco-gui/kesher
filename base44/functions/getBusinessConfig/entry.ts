@@ -20,6 +20,25 @@ export default async function(req) {
 
     if (!business) return Response.json({ error: 'Business not found' }, { status: 404 });
 
+    const channels = business.client_id
+      ? await base44.asServiceRole.entities.Channel.filter({ client_id: business.client_id })
+      : [];
+    const currentChannel = (channels || []).find((channel) =>
+      String(channel?.config?.google_location_id || '') === String(business.google_location_id || '')
+    ) || (channels || []).find((channel) => channel?.status === 'ativo') || channels?.[0];
+    const automations = business.client_id
+      ? await base44.asServiceRole.entities.Automation.filter({ client_id: business.client_id })
+      : [];
+    const active = (item) => item?.status === 'ativa';
+    const autoReply = (automations || []).find((item) =>
+      active(item) && item.automation_type === 'auto_reply_review' && item.channel_id === currentChannel?.id
+    ) || (automations || []).find((item) => active(item) && item.automation_type === 'auto_reply_review');
+    const notification = (automations || []).find((item) =>
+      active(item) && item.automation_type === 'review_notification' && item.channel_id === currentChannel?.id
+    ) || (automations || []).find((item) => active(item) && item.automation_type === 'review_notification');
+    const replyConfig = autoReply?.config || {};
+    const notificationConfig = notification?.config || {};
+
     return Response.json({
       success: true,
       config: {
@@ -30,13 +49,14 @@ export default async function(req) {
         zernio_account_id: business.zernio_account_id,
         evolution_api_url: business.evolution_api_url,
         evolution_instance_name: business.evolution_instance_name,
-        positive_templates: business.positive_templates || [],
-        negative_templates: business.negative_templates || [],
-        last_used_positive_index: business.last_used_positive_index || 0,
-        last_used_negative_index: business.last_used_negative_index || 0,
-        notification_numbers: business.notification_numbers || [],
-        notify_on_negative: business.notify_on_negative,
-        response_tone: business.response_tone,
+        positive_templates: replyConfig.mode === 'manual' ? (replyConfig.positive_templates || []) : [],
+        negative_templates: replyConfig.mode === 'manual' ? (replyConfig.negative_templates || []) : [],
+        last_used_positive_index: replyConfig.last_used_positive_index || 0,
+        last_used_negative_index: replyConfig.last_used_negative_index || 0,
+        response_mode: replyConfig.mode || 'manual',
+        notification_numbers: notificationConfig.notification_numbers || [],
+        notify_on_negative: notificationConfig.notify_only_negative ?? false,
+        response_tone: replyConfig.response_tone || business.response_tone,
         language: business.language,
         owner_email: business.owner_email,
       },
