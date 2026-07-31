@@ -27,9 +27,12 @@ export default function Layout() {
   <>
       <div className="p-6 border-b border-sidebar-border">
         <div className="flex items-center gap-3">
-          
+          <img
+            src="https://media.base44.com/images/public/6a6ab6f7098ed317e27840f1/81aac9708_LOGO_1-1_BRANCO.png"
+            alt="KESHER"
+            className="w-10 h-10 object-contain"
+          />
 
-        
           <div>
             <h1 className="font-bold text-sm leading-tight text-sidebar-foreground">KESHER</h1>
             <p className="text-xs text-sidebar-foreground/50">Hub de automações sociais</p>
@@ -67,7 +70,11 @@ export default function Layout() {
 
       <header className="md:hidden fixed top-0 left-0 right-0 h-14 bg-sidebar text-sidebar-foreground z-50 flex items-center justify-between px-4">
         <div className="flex items-center gap-2">
-          <MessageCircle className="w-5 h-5" />
+          <img
+            src="https://media.base44.com/images/public/6a6ab6f7098ed317e27840f1/81aac9708_LOGO_1-1_BRANCO.png"
+            alt="KESHER"
+            className="w-7 h-7 object-contain"
+          />
           <span className="font-bold text-sm">Kesher</span>
         </div>
         <button onClick={() => setMobileOpen(!mobileOpen)} className="p-1">
