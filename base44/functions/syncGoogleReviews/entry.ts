@@ -153,7 +153,7 @@ async function syncOneReviewToReviewflow(baseUrl: string, serviceKey: string, co
     },
   );
   if (!createdResult.response.ok) {
-    throw new Error('Falha ao criar reviewflow.reviews: ' + createdResult.raw.substring(0, 250));
+    throw new Error('Falha ao criar reviewflow.reviews: ' + createdResult.raw.substring(0, 1500));
   }
   return 'created';
 }
