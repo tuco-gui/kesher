@@ -4,13 +4,15 @@ export default async function(req) {
   try {
     const base44 = createClientFromRequest(req);
     const body = await req.json();
-    const { client_id, channel_id, google_review_id, rating, reviewer_name, comment } = body;
+    const { client_id, business_id, channel_id, google_review_id, rating, reviewer_name, comment } = body;
+    // Compatibilidade temporária com chamadas legadas que ainda enviam business_id.
+    const resolvedClientId = client_id || business_id;
 
-    if (!client_id || rating === undefined) {
-      return Response.json({ error: 'client_id and rating are required' }, { status: 400 });
+    if (!resolvedClientId || rating === undefined) {
+      return Response.json({ error: 'client_id (ou business_id legado) e rating são obrigatórios' }, { status: 400 });
     }
 
-    const client = await base44.asServiceRole.entities.Client.get(client_id);
+    const client = await base44.asServiceRole.entities.Client.get(resolvedClientId);
     if (!client) return Response.json({ error: 'Client not found' }, { status: 404 });
 
     const intRating = parseInt(rating);
@@ -18,7 +20,7 @@ export default async function(req) {
     const isPositive = sentiment !== 'negative';
 
     // Find the auto_reply_review automation for this client
-    const automations = await base44.asServiceRole.entities.Automation.filter({ client_id });
+    const automations = await base44.asServiceRole.entities.Automation.filter({ client_id: resolvedClientId });
     const autoReplyAutomation = automations.find(a => a.automation_type === 'auto_reply_review');
     if (!autoReplyAutomation) {
       return Response.json({ error: 'No auto-reply automation configured for this client' }, { status: 400 });
@@ -48,7 +50,7 @@ export default async function(req) {
     await base44.asServiceRole.entities.Automation.update(autoReplyAutomation.id, { config: updateConfig });
 
     const reviewPayload = {
-      client_id,
+      client_id: resolvedClientId,
       channel_id: channel_id || '',
       client_name: client.name,
       google_review_id: google_review_id || '',
