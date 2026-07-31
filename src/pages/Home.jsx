@@ -40,21 +40,23 @@ export default function Home() {
 
       <div className="grid gap-4 sm:grid-cols-3 mb-8">
         {cards.map(c => (
-          <Card key={c.label} className="p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-sm font-medium text-muted-foreground">{c.label}</p>
-                <p className="text-3xl font-bold mt-1">{loading ? '...' : c.value}</p>
+          <Link to={c.href} className="block">
+            <Card className="p-6 h-full hover:shadow-md transition-shadow cursor-pointer">
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-medium text-muted-foreground">{c.label}</p>
+                  <p className="text-3xl font-bold mt-1">{loading ? '...' : c.value}</p>
+                </div>
+                <div className={`p-3 rounded-xl ${c.accent}`}><c.icon className="w-6 h-6 text-white" /></div>
               </div>
-              <div className={`p-3 rounded-xl ${c.accent}`}><c.icon className="w-6 h-6 text-white" /></div>
-            </div>
-          </Card>
+              <div className="text-xs text-muted-foreground mt-3">Acessar <ArrowRight className="inline w-3 h-3 ml-1" /></div>
+            </Card>
+          </Link>
         ))}
       </div>
 
       <div className="flex gap-3">
-        <Button asChild><Link to="/clients">Ver Clientes <ArrowRight className="w-4 h-4 ml-2" /></Link></Button>
-        <Button asChild variant="outline"><Link to="/dashboard">Ver Relatórios</Link></Button>
+        <Button asChild variant="outline"><Link to="/dashboard">Abrir relatórios</Link></Button>
       </div>
     </div>
   );
