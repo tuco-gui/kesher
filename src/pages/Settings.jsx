@@ -264,6 +264,8 @@ export default function Settings() {
                 duplicate_group_count: integrityResult.duplicate_group_count,
                 duplicate_row_count: integrityResult.duplicate_row_count,
                 unique_constraint: integrityResult.unique_constraint,
+                base44_channels: integrityResult.base44_channels,
+                reviewflow_channels: integrityResult.reviewflow_channels,
                 duplicates: integrityResult.duplicates,
               }, null, 2)}</pre>
             ) : null}
