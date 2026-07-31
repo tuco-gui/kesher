@@ -28,13 +28,10 @@ export default function Dashboard() {
   const load = async () => {
     setLoading(true);
     try {
-      const [cls, chs] = await Promise.all([
-        base44.entities.Client.list('-created_date', 200),
-        base44.entities.Channel.list('-created_date', 200),
-      ]);
-      const companyIds = Array.isArray(user?.company_ids) ? user.company_ids : [];
-      setClients(isAdmin ? cls : cls.filter(c => c.assigned_user_id === user?.id || c.owner_email === user?.email || companyIds.includes(c.id)));
-      setChannels(chs);
+      const response = await base44.functions.invoke('getAccessibleWorkspace');
+      const workspace = response.data || {};
+      setClients(workspace.clients || []);
+      setChannels(workspace.channels || []);
     } catch (e) { console.error(e); }
     setLoading(false);
   };
