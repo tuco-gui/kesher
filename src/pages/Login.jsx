@@ -4,7 +4,7 @@ import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { LogIn, Mail, Lock, Loader2 } from "lucide-react";
+import { LogIn, Mail, Lock, Loader2, Facebook, Apple, Building2 } from "lucide-react";
 import AuthLayout from "@/components/AuthLayout";
 import GoogleIcon from "@/components/GoogleIcon";
 import { safeReturnTo } from "@/lib/authReturnTo";
@@ -32,9 +32,12 @@ export default function Login() {
     }
   };
 
-  const handleGoogle = () => {
-    base44.auth.loginWithProvider("google", returnTo);
+  const handleProvider = (provider) => {
+    setError("");
+    base44.auth.loginWithProvider(provider, returnTo);
   };
+
+  const handleGoogle = () => handleProvider("google");
 
   return (
     <AuthLayout
@@ -53,14 +56,12 @@ export default function Login() {
         </>
       }
     >
-      <Button
-        variant="outline"
-        className="w-full h-12 text-sm font-medium mb-6"
-        onClick={handleGoogle}
-      >
-        <GoogleIcon className="w-5 h-5 mr-2" />
-        Continue with Google
-      </Button>
+      <div className="grid grid-cols-2 gap-2 mb-6">
+        <Button variant="outline" className="h-11 text-sm font-medium" onClick={handleGoogle}><GoogleIcon className="w-4 h-4 mr-2" /> Google</Button>
+        <Button variant="outline" className="h-11 text-sm font-medium" onClick={() => handleProvider("microsoft")}><Building2 className="w-4 h-4 mr-2" /> Microsoft</Button>
+        <Button variant="outline" className="h-11 text-sm font-medium" onClick={() => handleProvider("facebook")}><Facebook className="w-4 h-4 mr-2" /> Facebook</Button>
+        <Button variant="outline" className="h-11 text-sm font-medium" onClick={() => handleProvider("apple")}><Apple className="w-4 h-4 mr-2" /> Apple</Button>
+      </div>
 
       <div className="relative mb-6">
         <div className="absolute inset-0 flex items-center">
