@@ -24,7 +24,7 @@ export default async function(req) {
       return Response.json({ error: 'client_id (ou business_id legado) e rating são obrigatórios' }, { status: 400 });
     }
 
-    const client = await base44.asServiceRole.entities.Client.get(resolvedClientId);
+    const client = await base44.entities.Client.get(resolvedClientId);
     if (!client) return Response.json({ error: 'Client not found' }, { status: 404 });
 
     const intRating = parseInt(rating);
@@ -32,7 +32,7 @@ export default async function(req) {
     const isPositive = sentiment !== 'negative';
 
     // Find the auto_reply_review automation for this client
-    const automations = await base44.asServiceRole.entities.Automation.filter({ client_id: resolvedClientId });
+    const automations = await base44.entities.Automation.filter({ client_id: resolvedClientId });
     const autoReplyAutomation = automations.find(a => a.automation_type === 'auto_reply_review');
     if (!autoReplyAutomation) {
       return Response.json({ error: 'No auto-reply automation configured for this client' }, { status: 400 });
@@ -59,7 +59,7 @@ export default async function(req) {
     const updateConfig = isPositive
       ? { ...cfg, last_used_positive_index: nextIndex }
       : { ...cfg, last_used_negative_index: nextIndex };
-    await base44.asServiceRole.entities.Automation.update(autoReplyAutomation.id, { config: updateConfig });
+    await base44.entities.Automation.update(autoReplyAutomation.id, { config: updateConfig });
 
     const reviewPayload = {
       client_id: resolvedClientId,
@@ -77,11 +77,11 @@ export default async function(req) {
       user_notified: false,
     };
     const existing = google_review_id && !String(google_review_id).startsWith('manual-')
-      ? await base44.asServiceRole.entities.Review.filter({ channel_id, google_review_id })
+      ? await base44.entities.Review.filter({ channel_id, google_review_id })
       : [];
     const review = existing.length > 0
-      ? await base44.asServiceRole.entities.Review.update(existing[0].id, reviewPayload)
-      : await base44.asServiceRole.entities.Review.create(reviewPayload);
+      ? await base44.entities.Review.update(existing[0].id, reviewPayload)
+      : await base44.entities.Review.create(reviewPayload);
 
     return Response.json({
       success: true,
