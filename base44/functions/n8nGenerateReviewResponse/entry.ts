@@ -55,7 +55,7 @@ export default async function(req: Request) {
     const existing = await base44.asServiceRole.entities.Review.filter({ google_review_id });
     const current = existing[0];
     if (current?.response_status === 'posted') {
-      return Response.json({ error: 'Esta avaliação já possui resposta publicada', review_id: current.id }, { status: 409 });
+      return Response.json({ success: false, skipped: true, reason: 'already_posted', message: 'Esta avaliação já possui resposta publicada', review_id: current.id }, { status: 200 });
     }
     if (current?.generated_response && current.response_status === 'generated') {
       return Response.json({
