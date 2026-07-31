@@ -141,6 +141,9 @@ export default function Settings() {
             {supabaseInventory.success ? '✅ ' : '❌ '}{supabaseInventory.message || supabaseInventory.error}
             {supabaseInventory.table_count !== undefined ? ` Tabelas expostas: ${supabaseInventory.table_count}.` : ''}
             {supabaseInventory.tables?.length ? ` ${supabaseInventory.tables.join(', ')}` : ''}
+            {supabaseInventory.structures?.length ? (
+              <pre className="mt-3 max-h-64 overflow-auto whitespace-pre-wrap rounded bg-white/70 p-2 text-xs">{JSON.stringify(supabaseInventory.structures, null, 2)}</pre>
+            ) : null}
           </div>
         )}
       </div>
