@@ -29,11 +29,11 @@ export default function ChannelDetail() {
         const [ch, c, revs] = await Promise.all([
           base44.entities.Channel.get(channelId),
           base44.entities.Client.get(id),
-          base44.entities.Review.filter({ channel_id: channelId }, '-created_date', 500),
+          base44.functions.invoke('getChannelReport', { client_id: id, channel_id: channelId }),
         ]);
         setChannel(ch);
         setClient(c);
-        setReviews(revs);
+        setReviews(revs.data?.reviews || []);
       } catch (e) { console.error(e); }
       setLoading(false);
     })();
@@ -44,15 +44,15 @@ export default function ChannelDetail() {
     try {
       const result = await base44.functions.invoke('syncGoogleReviews', { channel_id: channelId, client_id: id });
       const data = result.data || {};
-      const refreshed = await base44.entities.Review.filter({ channel_id: channelId }, '-created_date', 500);
-      setReviews(refreshed);
+      const refreshed = await base44.functions.invoke('getChannelReport', { client_id: id, channel_id: channelId });
+      setReviews(refreshed.data?.reviews || []);
       window.dispatchEvent(new CustomEvent('reviewflow:reviews-synced'));
       const supabaseInfo = data.reviewflow_sync?.status === 'synced'
         ? ` Supabase: ${data.reviewflow_sync.created || 0} novas e ${data.reviewflow_sync.updated || 0} atualizadas.`
         : data.reviewflow_sync?.status === 'skipped'
           ? ` Supabase não sincronizado: ${data.reviewflow_sync.error || 'vínculo pendente'}.`
           : '';
-      alert(`Sincronização concluída: ${data.fetched || 0} encontradas, ${data.created || 0} novas e ${data.updated || 0} atualizadas.${supabaseInfo}`);
+      alert(`Sincronização concluída: ${data.fetched || 0} importadas de ${data.reported_total || data.fetched || 0} informadas pela Zernio, ${data.created || 0} novas e ${data.updated || 0} atualizadas.${supabaseInfo}`);
     } catch (e) {
       console.error(e);
       alert(e?.response?.data?.error || e?.data?.error || e.message || 'Falha ao sincronizar avaliações.');
@@ -68,7 +68,7 @@ export default function ChannelDetail() {
     if (toDate && date > new Date(toDate + 'T23:59:59')) return false;
     return true;
   };
-  const filtered = reviews.filter(r => inRange(r.review_date || r.created_date));
+  const filtered = reviews.filter(r => inRange(r.reviewed_at || r.review_date || r.created_date));
   const total = filtered.length;
   const avg = total ? (filtered.reduce((s, r) => s + (r.rating || 0), 0) / total).toFixed(1) : '0.0';
   const responded = filtered.filter(r => ['respondida', 'posted', 'generated'].includes(r.response_status)).length;
@@ -94,7 +94,7 @@ export default function ChannelDetail() {
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-6">
         <StatCard icon={Star} label="Total" value={total} accentClass="bg-primary" />
-        <StatCard icon={TrendingUp} label="Média" value={avg} accentClass="bg-blue-600" />
+        <StatCard icon={TrendingUp} label="Média" value={avg} accentClass="bg-primary" />
         <StatCard icon={CheckCircle} label="Respondidas" value={responded} accentClass="bg-emerald-600" />
         <StatCard icon={Clock} label="Pendentes" value={pending} accentClass="bg-amber-500" />
       </div>
