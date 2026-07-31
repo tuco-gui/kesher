@@ -20,6 +20,7 @@ export default function Usuarios() {
   const { toast } = useToast();
   const isAdmin = currentUser?.role === 'admin';
   const [users, setUsers] = useState([]);
+  const [pendingInvitations, setPendingInvitations] = useState([]);
   const [clients, setClients] = useState([]);
   const [loading, setLoading] = useState(true);
   const [inviteOpen, setInviteOpen] = useState(false);
@@ -31,12 +32,14 @@ export default function Usuarios() {
   const load = async () => {
     setLoading(true);
     try {
-      const [userResponse, c] = await Promise.all([
+      const [userResponse, c, invitations] = await Promise.all([
         base44.functions.invoke('listAppUsers'),
         base44.entities.Client.list('-created_date', 200),
+        base44.entities.UserInvitation.filter({ status: 'pending' }, '-created_date', 200),
       ]);
       const u = userResponse.data?.users || [];
       setUsers(u);
+      setPendingInvitations(invitations || []);
       setClients(c);
     } catch (e) { console.error(e); }
     setLoading(false);
@@ -55,7 +58,8 @@ export default function Usuarios() {
       if (role === 'user' && newId) {
         for (const cid of selectedClients) await base44.entities.Client.update(cid, { assigned_user_id: newId });
       }
-      toast({ title: 'Convite enviado', description: `Email enviado para ${email.trim()}.` });
+      await base44.entities.UserInvitation.create({ email: email.trim(), role, client_ids: selectedClients, status: 'pending', invited_by_id: currentUser?.id || '' });
+      toast({ title: 'Convite enviado', description: `Email enviado para ${email.trim()}. O convite ficará visível como pendente.` });
       setEmail(''); setRole('user'); setSelectedClients([]); setInviteOpen(false); load();
     } catch (e) {
       toast({ title: 'Erro ao convidar', description: e.message, variant: 'destructive' });
@@ -83,6 +87,8 @@ export default function Usuarios() {
         </div>
         <Button onClick={() => setInviteOpen(true)}><UserPlus className="w-4 h-4 mr-2" /> Convidar Usuário</Button>
       </div>
+
+      {pendingInvitations.length > 0 && <Card className="p-6 mb-4"><h2 className="font-semibold mb-3">Convites pendentes</h2><div className="space-y-2">{pendingInvitations.map(inv => <div key={inv.id} className="flex items-center justify-between rounded-lg border px-3 py-2"><div><p className="text-sm font-medium">{inv.email}</p><p className="text-xs text-muted-foreground">{inv.role === 'admin' ? 'Administrador' : 'Operador'} · aguardando primeiro acesso</p></div><span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs text-amber-700">Pendente</span></div>)}</div></Card>}
 
       <Card className="p-6">
         {users.length === 0 ? (
