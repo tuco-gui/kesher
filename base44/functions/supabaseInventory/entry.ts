@@ -16,6 +16,28 @@ function normalizeUrl(value: string): string {
   return withProtocol.replace(/\/+$/, '');
 }
 
+function parseCatalog(schema: string, payload: any) {
+  const definitions = payload?.definitions || payload?.components?.schemas || {};
+  const tables = Object.keys(definitions)
+    .filter((name) => !name.startsWith('_'))
+    .sort();
+
+  const structures = tables.map((name) => {
+    const definition = definitions[name] || {};
+    const properties = definition.properties || {};
+    const required = new Set(definition.required || []);
+    const columns = Object.keys(properties).sort().map((column) => ({
+      name: column,
+      type: properties[column]?.type || 'unknown',
+      format: properties[column]?.format || null,
+      required: required.has(column),
+    }));
+    return { name, schema, columns };
+  });
+
+  return { schema, table_count: tables.length, tables, structures };
+}
+
 export default async function(req: Request) {
   try {
     const base44 = createClientFromRequest(req);
@@ -36,59 +58,61 @@ export default async function(req: Request) {
       }, { status: 503 });
     }
 
-    const response = await fetch(supabaseUrl + '/rest/v1/', {
-      method: 'GET',
-      headers: {
+    const catalogs = [];
+    for (const schema of ['public', 'reviewflow']) {
+      const headers: Record<string, string> = {
         apikey: serviceKey,
         Authorization: 'Bearer ' + serviceKey,
-      },
-    });
+      };
 
-    const raw = await response.text();
-    let payload: any = null;
-    try {
-      payload = raw ? JSON.parse(raw) : null;
-    } catch {
-      payload = null;
-    }
+      if (schema !== 'public') {
+        headers['Accept-Profile'] = schema;
+      }
 
-    if (!response.ok) {
-      return Response.json({
-        success: false,
-        code: 'SUPABASE_API_REJECTED',
+      const response = await fetch(supabaseUrl + '/rest/v1/', {
+        method: 'GET',
+        headers,
+      });
+
+      const raw = await response.text();
+      let payload: any = null;
+      try {
+        payload = raw ? JSON.parse(raw) : null;
+      } catch {
+        payload = null;
+      }
+
+      if (!response.ok) {
+        catalogs.push({
+          schema,
+          accessible: false,
+          upstream_status: response.status,
+          error: schema === 'reviewflow'
+            ? 'O schema reviewflow ainda não está exposto na Data API.'
+            : 'O schema public foi rejeitado pela Data API.',
+        });
+        continue;
+      }
+
+      catalogs.push({
+        accessible: true,
         upstream_status: response.status,
-        message: 'O Supabase rejeitou a leitura do catálogo da API.',
-      }, { status: 502 });
+        ...parseCatalog(schema, payload),
+      });
     }
 
-    const definitions = payload?.definitions || payload?.components?.schemas || {};
-    const tables = Object.keys(definitions)
-      .filter((name) => !name.startsWith('_'))
-      .sort();
-
-    const structures = tables.map((name) => {
-      const definition = definitions[name] || {};
-      const properties = definition.properties || {};
-      const required = new Set(definition.required || []);
-      const columns = Object.keys(properties).sort().map((column) => ({
-        name: column,
-        type: properties[column]?.type || 'unknown',
-        format: properties[column]?.format || null,
-        required: required.has(column),
-      }));
-      return { name, columns };
-    });
+    const accessibleCatalogs = catalogs.filter((catalog) => catalog.accessible);
+    const allStructures = accessibleCatalogs.flatMap((catalog) => catalog.structures || []);
 
     return Response.json({
-      success: true,
-      upstream_status: response.status,
-      catalog_available: Boolean(payload),
-      table_count: tables.length,
-      tables,
-      structures,
-      message: tables.length
-        ? 'Detalhamento do catálogo Supabase concluído.'
-        : 'Conexão ok, mas o catálogo não retornou tabelas expostas pela Data API.',
+      success: accessibleCatalogs.length === catalogs.length,
+      catalogs,
+      table_count: allStructures.length,
+      tables: allStructures.map((item) => item.schema + '.' + item.name),
+      structures: allStructures,
+      message: accessibleCatalogs.length === catalogs.length
+        ? 'Catálogos public e reviewflow acessíveis.'
+        : 'O catálogo public está acessível, mas o reviewflow ainda precisa ser exposto na Data API.',
     });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error || 'Erro desconhecido');
