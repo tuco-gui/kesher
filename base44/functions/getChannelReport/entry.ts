@@ -40,6 +40,8 @@ function mapReview(review: any, clientName = '') {
     response_status: review.response_status || 'pending',
     generated_response: responseText,
     response_text: responseText,
+    do_not_reply: review.do_not_reply === true,
+    exclusion_reason: review.exclusion_reason || '',
     reviewed_at: reviewedAt,
     review_date: reviewedAt,
     created_date: reviewedAt,
