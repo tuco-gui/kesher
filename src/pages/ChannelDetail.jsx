@@ -5,7 +5,7 @@ import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { ArrowLeft, Star, CheckCircle, Clock, TrendingUp } from 'lucide-react';
+import { ArrowLeft, Star, CheckCircle, Clock, TrendingUp, RefreshCw } from 'lucide-react';
 import StatCard from '@/components/business/StatCard';
 import RatingChart from '@/components/client/RatingChart';
 import ReviewsTable from '@/components/business/ReviewsTable';
@@ -21,6 +21,7 @@ export default function ChannelDetail() {
   const [loading, setLoading] = useState(true);
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
+  const [syncing, setSyncing] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -38,6 +39,23 @@ export default function ChannelDetail() {
     })();
   }, [id, channelId]);
 
+  const syncReviews = async () => {
+    setSyncing(true);
+    try {
+      const result = await base44.functions.invoke('syncGoogleReviews', { channel_id: channelId, client_id: id });
+      const data = result.data || {};
+      const refreshed = await base44.entities.Review.filter({ channel_id: channelId }, '-created_date', 500);
+      setReviews(refreshed);
+      window.dispatchEvent(new CustomEvent('reviewflow:reviews-synced'));
+      alert(\`Sincronização concluída: \${data.fetched || 0} encontradas, \${data.created || 0} novas e \${data.updated || 0} atualizadas.\`);
+    } catch (e) {
+      console.error(e);
+      alert(e?.response?.data?.error || e?.data?.error || e.message || 'Falha ao sincronizar avaliações.');
+    } finally {
+      setSyncing(false);
+    }
+  };
+
   const inRange = (d) => {
     if (!d || (!fromDate && !toDate)) return true;
     const date = new Date(d);
@@ -45,11 +63,11 @@ export default function ChannelDetail() {
     if (toDate && date > new Date(toDate + 'T23:59:59')) return false;
     return true;
   };
-  const filtered = reviews.filter(r => inRange(r.created_date));
+  const filtered = reviews.filter(r => inRange(r.review_date || r.created_date));
   const total = filtered.length;
   const avg = total ? (filtered.reduce((s, r) => s + (r.rating || 0), 0) / total).toFixed(1) : '0.0';
-  const responded = filtered.filter(r => r.response_status === 'respondida').length;
-  const pending = filtered.filter(r => r.response_status === 'pendente').length;
+  const responded = filtered.filter(r => ['respondida', 'posted', 'generated'].includes(r.response_status)).length;
+  const pending = filtered.filter(r => ['pendente', 'pending', 'failed'].includes(r.response_status)).length;
   const dist = [1, 2, 3, 4, 5].map(s => ({ star: s, count: filtered.filter(r => r.rating === s).length }));
 
   if (loading) return <div className="py-12 text-center text-muted-foreground">Carregando...</div>;
@@ -58,9 +76,15 @@ export default function ChannelDetail() {
   return (
     <div>
       <Button variant="ghost" onClick={() => navigate(`/client/${id}`)} className="mb-4 -ml-2"><ArrowLeft className="w-4 h-4 mr-2" /> Voltar</Button>
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold tracking-tight">{channel.channel_name}</h1>
-        <p className="text-muted-foreground">{typeLabel(channel.channel_type)}{client ? ` · ${client.name}` : ''}</p>
+      <div className="mb-6 flex items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">{channel.channel_name}</h1>
+          <p className="text-muted-foreground">{typeLabel(channel.channel_type)}{client ? ` · ${client.name}` : ''}</p>
+        </div>
+        <Button variant="outline" onClick={syncReviews} disabled={syncing}>
+          <RefreshCw className={\`w-4 h-4 mr-2 \${syncing ? 'animate-spin' : ''}\`} />
+          {syncing ? 'Sincronizando...' : 'Sincronizar avaliações'}
+        </Button>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-6">
