@@ -52,25 +52,33 @@ export default async function(req: Request) {
       return Response.json({ error: 'Automação pausada para este negócio' }, { status: 409 });
     }
 
+    const allChannels = await base44.asServiceRole.entities.Channel.list();
+    const resolvedChannel = (allChannels || []).find((item) => item.id === channel_id) ||
+      (allChannels || []).find((item) =>
+        String(item?.config?.zernio_account_id || '') === String(zernio_account_id || '') &&
+        String(item?.config?.google_location_id || '') === String(business.google_location_id || '')
+      );
+    const resolvedChannelId = resolvedChannel?.id || channel_id || '';
     const automationCandidates = business.client_id
       ? await base44.asServiceRole.entities.Automation.filter({ client_id: business.client_id })
-      : channel_id
-        ? await base44.asServiceRole.entities.Automation.filter({ channel_id })
+      : resolvedChannelId
+        ? await base44.asServiceRole.entities.Automation.filter({ channel_id: resolvedChannelId })
         : [];
     const activeAutomation = (automationCandidates || []).find((item) =>
       item?.status === 'ativa' && item.automation_type === 'auto_reply_review' &&
-      (!channel_id || item.channel_id === channel_id)
+      (!resolvedChannelId || item.channel_id === resolvedChannelId)
     ) || (automationCandidates || []).find((item) => item?.status === 'ativa' && item.automation_type === 'auto_reply_review');
     const replyConfig = activeAutomation?.config || {};
-    if ((replyConfig.mode || 'manual') !== 'manual') {
-      return Response.json({ error: 'O módulo de IA ainda não está conectado ao fluxo automático do n8n. Selecione Templates Manuais.' }, { status: 409 });
-    }
 
     const existing = await base44.asServiceRole.entities.Review.filter({ google_review_id });
     const current = existing[0];
     if (current?.response_status === 'posted') {
       return Response.json({ success: false, skipped: true, reason: 'already_posted', message: 'Esta avaliação já possui resposta publicada', review_id: current.id }, { status: 200 });
     }
+    if ((replyConfig.mode || 'manual') !== 'manual') {
+      return Response.json({ error: 'O módulo de IA ainda não está conectado ao fluxo automático do n8n. Para usar os templates, selecione Templates Manuais.' }, { status: 409 });
+    }
+
     if (current?.generated_response && current.response_status === 'generated') {
       return Response.json({
         success: true,
@@ -103,7 +111,7 @@ export default async function(req: Request) {
 
     const payload = {
       client_id: current?.client_id || business.id,
-      channel_id: channel_id || current?.channel_id || '',
+      channel_id: resolvedChannelId || current?.channel_id || '',
       client_name: business.name,
       google_review_id,
       rating: intRating,
