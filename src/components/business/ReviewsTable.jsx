@@ -3,8 +3,8 @@ import StarRating from '@/components/business/StarRating';
 const statusConfig = {
   respondida: { label: "Respondida", className: "bg-emerald-50 text-emerald-700 border border-emerald-200" },
   pendente: { label: "Pendente", className: "bg-amber-50 text-amber-700 border border-amber-200" },
-  generated: { label: "Gerada", className: "bg-blue-50 text-blue-700 border border-blue-200" },
-  gerada: { label: "Gerada", className: "bg-blue-50 text-blue-700 border border-blue-200" },
+  generated: { label: "Gerada", className: "bg-red-50 text-red-700 border border-red-200" },
+  gerada: { label: "Gerada", className: "bg-red-50 text-red-700 border border-red-200" },
   posted: { label: "Publicada", className: "bg-emerald-50 text-emerald-700 border border-emerald-200" },
   failed: { label: "Falhou", className: "bg-red-50 text-red-700 border border-red-200" },
   falha: { label: "Falha", className: "bg-red-50 text-red-700 border border-red-200" },
@@ -46,7 +46,7 @@ export default function ReviewsTable({ reviews, showClient = false, clientNameFn
                 </span>
               </td>
               <td className="py-3 text-sm text-muted-foreground whitespace-nowrap">
-                {r.created_date ? new Date(r.created_date).toLocaleDateString('pt-BR') : '—'}
+                {(r.reviewed_at || r.review_date || r.created_date) ? new Date(r.reviewed_at || r.review_date || r.created_date).toLocaleDateString('pt-BR') : '—'}
               </td>
             </tr>
           ))}
