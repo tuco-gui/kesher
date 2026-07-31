@@ -14,21 +14,49 @@ export default function ReviewsTab({ clientId }) {
   const load = async () => {
     setLoading(true);
     try {
-      const revs = await base44.entities.Review.filter({ client_id: clientId }, '-created_date', 500);
+      const channels = await base44.entities.Channel.filter({ client_id: clientId });
+      const reports = await Promise.all(
+        channels.map(async channel => {
+          const result = await base44.functions.invoke('getChannelReport', {
+            client_id: clientId,
+            channel_id: channel.id,
+          });
+          return result.data?.reviews || [];
+        }),
+      );
+      const unique = new Map();
+      reports.flat().forEach(review => {
+        const key = String(review.google_review_id || review.id).split('/').pop();
+        if (!unique.has(key)) unique.set(key, review);
+      });
+      const canonicalReviews = Array.from(unique.values());
       const now = new Date();
-      let filtered = revs;
+      let filtered = canonicalReviews;
+
       if (period === 'today') {
         const todayStr = now.toDateString();
-        filtered = revs.filter(r => r.created_date && new Date(r.created_date).toDateString() === todayStr);
+        filtered = canonicalReviews.filter(r => {
+          const value = r.reviewed_at || r.review_date || r.created_date;
+          return value && new Date(value).toDateString() === todayStr;
+        });
       } else if (period === '7d') {
         const cutoff = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-        filtered = revs.filter(r => r.created_date && new Date(r.created_date) >= cutoff);
+        filtered = canonicalReviews.filter(r => {
+          const value = r.reviewed_at || r.review_date || r.created_date;
+          return value && new Date(value) >= cutoff;
+        });
       } else if (period === '15d') {
         const cutoff = new Date(now.getTime() - 15 * 24 * 60 * 60 * 1000);
-        filtered = revs.filter(r => r.created_date && new Date(r.created_date) >= cutoff);
+        filtered = canonicalReviews.filter(r => {
+          const value = r.reviewed_at || r.review_date || r.created_date;
+          return value && new Date(value) >= cutoff;
+        });
       } else if (period === '30d') {
         const cutoff = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
-        filtered = revs.filter(r => r.created_date && new Date(r.created_date) >= cutoff);
+        filtered = canonicalReviews.filter(r => {
+          const value = r.reviewed_at || r.review_date || r.created_date;
+          return value && new Date(value) >= cutoff;
+        });
       }
       setReviews(filtered);
     } catch (e) { console.error(e); }
