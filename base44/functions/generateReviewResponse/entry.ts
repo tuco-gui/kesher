@@ -47,7 +47,7 @@ export default async function(req) {
       : { ...cfg, last_used_negative_index: nextIndex };
     await base44.asServiceRole.entities.Automation.update(autoReplyAutomation.id, { config: updateConfig });
 
-    const review = await base44.asServiceRole.entities.Review.create({
+    const reviewPayload = {
       client_id,
       channel_id: channel_id || '',
       client_name: client.name,
@@ -58,10 +58,16 @@ export default async function(req) {
       generated_response: responseText,
       response_status: 'generated',
       response_tone_used: cfg.response_tone || '',
-      auto_responded: true,
+      auto_responded: false,
       needs_manual_review: false,
       user_notified: false,
-    });
+    };
+    const existing = google_review_id && !String(google_review_id).startsWith('manual-')
+      ? await base44.asServiceRole.entities.Review.filter({ channel_id, google_review_id })
+      : [];
+    const review = existing.length > 0
+      ? await base44.asServiceRole.entities.Review.update(existing[0].id, reviewPayload)
+      : await base44.asServiceRole.entities.Review.create(reviewPayload);
 
     return Response.json({
       success: true,
