@@ -56,11 +56,11 @@ export default function Reports() {
     return true;
   };
 
-  const filtered = reviews.filter(r => inRange(r.created_date));
+  const filtered = reviews.filter(r => inRange(r.review_date || r.created_date));
   const total = filtered.length;
   const avg = total ? (filtered.reduce((s, r) => s + (r.rating || 0), 0) / total).toFixed(1) : '0.0';
-  const responded = filtered.filter(r => r.response_status === 'respondida').length;
-  const pending = filtered.filter(r => r.response_status === 'pendente').length;
+  const responded = filtered.filter(r => ['respondida', 'posted', 'generated'].includes(r.response_status)).length;
+  const pending = filtered.filter(r => ['pendente', 'pending', 'failed'].includes(r.response_status)).length;
   const positive = filtered.filter(r => r.rating >= 4).length;
   const neutral = filtered.filter(r => r.rating === 3).length;
   const negative = filtered.filter(r => r.rating <= 2).length;
