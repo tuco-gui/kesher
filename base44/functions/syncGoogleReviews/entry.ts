@@ -111,7 +111,7 @@ async function syncOneReviewToReviewflow(baseUrl: string, serviceKey: string, co
     comment: item.comment || item.text || null,
     sentiment: rating >= 4 ? 'positive' : rating === 3 ? 'neutral' : 'negative',
     response_status: hasReply ? 'posted' : 'pending',
-    response_mode: hasReply ? 'existing' : null,
+    response_mode: null,
     response_text: reply?.comment || reply?.text || null,
     reviewed_at: created,
     published_at: reply?.updateTime || reply?.created || null,
