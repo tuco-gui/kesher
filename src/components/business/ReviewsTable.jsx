@@ -84,7 +84,7 @@ export default function ReviewsTable({
                         {!r.do_not_reply && onPublish && response && r.response_status !== 'posted' && <Button size="sm" onClick={() => onPublish(r)}><Send className="w-3.5 h-3.5 mr-1" /> Publicar</Button>}
                         {response && onEditResponse && <Button size="sm" variant="ghost" title="Editar resposta" onClick={() => onEditResponse(r)}><Pencil className="w-3.5 h-3.5" /></Button>}
                         {response && onDeleteResponse && <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" title="Excluir resposta" onClick={() => onDeleteResponse(r)}><Trash2 className="w-3.5 h-3.5" /></Button>}
-                        {onExclude && <Button size="sm" variant="ghost" className="text-red-700 hover:text-red-800" title={r.do_not_reply ? 'Avaliação bloqueada' : 'Bloquear automação'} onClick={() => onExclude(r)}><Ban className="w-3.5 h-3.5' /></Button>}
+                        {onExclude && <Button size="sm" variant="ghost" className="text-red-700 hover:text-red-800" title={r.do_not_reply ? 'Avaliação bloqueada' : 'Bloquear automação'} onClick={() => onExclude(r)}><Ban className="w-3.5 h-3.5" /></Button>}
                       </div>
                     </td>
                   )}
