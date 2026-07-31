@@ -89,7 +89,7 @@ export default function ChannelDetail() {
     if (!window.confirm('Publicar esta única resposta no Google?')) return;
     try {
       const result = await base44.functions.invoke('postGoogleReviewReply', {
-        review_id: review.id,
+        review_id: review.base44_review_id || review.id,
         comment: review.generated_response,
         confirm_publish: true,
       });
