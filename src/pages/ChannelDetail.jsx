@@ -47,7 +47,10 @@ export default function ChannelDetail() {
       const refreshed = await base44.entities.Review.filter({ channel_id: channelId }, '-created_date', 500);
       setReviews(refreshed);
       window.dispatchEvent(new CustomEvent('reviewflow:reviews-synced'));
-      alert(`Sincronização concluída: ${data.fetched || 0} encontradas, ${data.created || 0} novas e ${data.updated || 0} atualizadas.`);
+      const supabaseInfo = data.reviewflow_sync?.status === 'synced'
+        ? ` Supabase: ${data.reviewflow_sync.created || 0} novas e ${data.reviewflow_sync.updated || 0} atualizadas.`
+        : '';
+      alert(`Sincronização concluída: ${data.fetched || 0} encontradas, ${data.created || 0} novas e ${data.updated || 0} atualizadas.${supabaseInfo}`);
     } catch (e) {
       console.error(e);
       alert(e?.response?.data?.error || e?.data?.error || e.message || 'Falha ao sincronizar avaliações.');
