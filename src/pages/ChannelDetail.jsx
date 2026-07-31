@@ -105,7 +105,7 @@ export default function ChannelDetail() {
       setReviews(refreshed.data?.reviews || []);
       window.dispatchEvent(new CustomEvent('reviewflow:reviews-synced'));
       const supabaseInfo = data.reviewflow_sync?.status === 'synced'
-        ? ` Supabase: ${data.reviewflow_sync.created || 0} novas e ${data.reviewflow_sync.updated || 0} atualizadas.`
+        ? ` Supabase: ${data.reviewflow_sync.created || 0} novas e ${data.reviewflow_sync.updated || 0} atualizadas.${data.reviewflow_sync.failed ? ` Falhas: ${data.reviewflow_sync.failed}. ${data.reviewflow_sync.error || ''}` : ''}`
         : data.reviewflow_sync?.status === 'skipped'
           ? ` Supabase não sincronizado: ${data.reviewflow_sync.error || 'vínculo pendente'}.`
           : '';
