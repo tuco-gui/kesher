@@ -11,6 +11,7 @@ import Home from '@/pages/Home';
 import Dashboard from '@/pages/Dashboard';
 import Reports from '@/pages/Reports';
 import Usuarios from '@/pages/Usuarios';
+import CompanyUsersPage from '@/pages/CompanyUsersPage';
 import Settings from '@/pages/Settings';
 import ClientDetail from '@/pages/ClientDetail';
 import ChannelDetail from '@/pages/ChannelDetail';
@@ -47,6 +48,7 @@ const AuthenticatedApp = () => {
         <Route path="/clients" element={<Dashboard />} />
         <Route path="/dashboard" element={<Reports />} />
         <Route path="/users" element={<Usuarios />} />
+        <Route path="/company-users" element={<CompanyUsersPage />} />
         <Route path="/settings" element={<Settings />} />
         <Route path="/client/:id" element={<ClientDetail />} />
         <Route path="/client/:id/channels/:channelId" element={<ChannelDetail />} />
