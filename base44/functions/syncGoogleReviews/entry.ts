@@ -158,8 +158,14 @@ async function syncOneReviewToReviewflow(baseUrl: string, serviceKey: string, co
   return 'created';
 }
 
+function canonicalReviewId(rawId, accountId, locationId) {
+  if (!rawId) return '';
+  if (String(rawId).startsWith('accounts/')) return String(rawId);
+  return 'accounts/' + accountId + '/locations/' + locationId + '/reviews/' + rawId;
+}
+
 function getReviewStatus(review) {
-  return review.hasReply || review.reply?.text ? 'posted' : 'pending';
+  return review.hasReply || review.reply?.text || review.reviewReply?.comment ? 'posted' : 'pending';
 }
 
 function normalizeReview(item, channel, client) {
