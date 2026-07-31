@@ -25,6 +25,7 @@ export default function CompanyUsersTab({ clientId }) {
   const [loading, setLoading] = useState(true);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [email, setEmail] = useState('');
+  const [accountRole, setAccountRole] = useState('operator');
   const [permissions, setPermissions] = useState({ view: true });
   const [saving, setSaving] = useState(false);
 
@@ -51,9 +52,10 @@ export default function CompanyUsersTab({ clientId }) {
     setSaving(true);
     try {
       await sendBase44Invite(email.trim(), 'user');
-      await base44.functions.invoke('createCompanyInvitation', { email: email.trim(), client_id: clientId, permissions });
+      await base44.functions.invoke('createCompanyInvitation', { email: email.trim(), client_id: clientId, account_role: accountRole, permissions });
       toast({ title: 'Convite enviado', description: 'O usuário terá acesso somente a esta empresa.' });
       setEmail('');
+      setAccountRole('operator');
       setPermissions({ view: true });
       setInviteOpen(false);
       load();
@@ -80,15 +82,16 @@ export default function CompanyUsersTab({ clientId }) {
                 <div className="flex items-center gap-3"><div className="text-right"><p className="text-sm">{member.account_role === 'company_admin' ? 'Administrador da empresa' : 'Operador'}</p><p className={`text-xs ${member.active === false ? 'text-red-600' : 'text-emerald-600'}`}>{member.active === false ? 'Desativado' : 'Ativo'}</p></div><Switch checked={member.active !== false} onCheckedChange={v => toggleActive(member, v)} /></div>
               </div>
             ))}
-            {data.invitations.map(inv => <div key={inv.id} className="flex items-center justify-between py-3"><div><p className="font-medium">{inv.email}</p><p className="text-xs text-muted-foreground">Convite pendente · Operador</p></div><div className="flex items-center gap-1"><Button variant="ghost" size="sm" onClick={() => resend(inv)}><RefreshCw className="w-4 h-4 mr-1" />Reenviar</Button><Button variant="ghost" size="sm" onClick={() => cancelInvite(inv)}><XCircle className="w-4 h-4 mr-1" />Cancelar</Button></div></div>)}
+            {data.invitations.map(inv => <div key={inv.id} className="flex items-center justify-between py-3"><div><p className="font-medium">{inv.email}</p><p className="text-xs text-muted-foreground">Convite pendente · {inv.account_role === 'company_admin' ? 'Administrador da empresa' : 'Operador'}</p></div><div className="flex items-center gap-1"><Button variant="ghost" size="sm" onClick={() => resend(inv)}><RefreshCw className="w-4 h-4 mr-1" />Reenviar</Button><Button variant="ghost" size="sm" onClick={() => cancelInvite(inv)}><XCircle className="w-4 h-4 mr-1" />Cancelar</Button></div></div>)}
           </div>
         )}
       </Card>
 
       {inviteOpen && <Card className="p-5 border-primary/30">
-        <h3 className="font-semibold mb-4">Convidar operador para esta empresa</h3>
+        <h3 className="font-semibold mb-4">Convidar usuário para esta empresa</h3>
         <div className="space-y-4">
           <div><Label>Email</Label><Input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="usuario@empresa.com" /></div>
+          <div><Label>Papel</Label><select className="mt-1 w-full rounded-md border bg-background px-3 py-2 text-sm" value={accountRole} onChange={e => setAccountRole(e.target.value)}><option value="operator">Operador</option><option value="company_admin">Administrador da empresa</option></select></div>
           <div><Label className="mb-2 block">Permissões</Label><div className="grid sm:grid-cols-2 gap-2">{permissionLabels.map(([key,label]) => <label key={key} className="flex items-center gap-2 text-sm"><Checkbox checked={!!permissions[key]} onCheckedChange={checked => setPermissions(p => ({ ...p, [key]: !!checked }))} />{label}</label>)}</div></div>
           <div className="flex justify-end gap-2"><Button variant="outline" onClick={() => setInviteOpen(false)}>Cancelar</Button><Button disabled={!email.trim() || saving} onClick={invite}>{saving ? 'Enviando...' : 'Enviar convite'}</Button></div>
         </div>
