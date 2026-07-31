@@ -66,14 +66,28 @@ export default async function(req: Request) {
       .filter((name) => !name.startsWith('_'))
       .sort();
 
+    const structures = tables.map((name) => {
+      const definition = definitions[name] || {};
+      const properties = definition.properties || {};
+      const required = new Set(definition.required || []);
+      const columns = Object.keys(properties).sort().map((column) => ({
+        name: column,
+        type: properties[column]?.type || 'unknown',
+        format: properties[column]?.format || null,
+        required: required.has(column),
+      }));
+      return { name, columns };
+    });
+
     return Response.json({
       success: true,
       upstream_status: response.status,
       catalog_available: Boolean(payload),
       table_count: tables.length,
       tables,
+      structures,
       message: tables.length
-        ? 'Inventário do catálogo Supabase concluído.'
+        ? 'Detalhamento do catálogo Supabase concluído.'
         : 'Conexão ok, mas o catálogo não retornou tabelas expostas pela Data API.',
     });
   } catch (error) {
