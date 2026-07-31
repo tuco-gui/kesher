@@ -42,7 +42,7 @@ export default function CompanyUsersTab({ clientId }) {
   useEffect(() => { load(); }, [clientId]);
 
   const manage = async (payload) => base44.functions.invoke('manageCompanyMember', { client_id: clientId, ...payload });
-  const resend = async (inv) => { try { await manage({ action: 'resend_invitation', invitation_id: inv.id }); toast({ title: 'Convite reenviado' }); } catch (e) { toast({ title: 'Falha ao reenviar', description: e.response?.data?.error || e.message, variant: 'destructive' }); } };
+  const resend = async (inv) => { try { await base44.users.inviteUser(String(inv.email).trim(), 'user'); await manage({ action: 'resend_invitation', invitation_id: inv.id }); toast({ title: 'Convite reenviado', description: 'O convite nativo foi enviado pelo Base44.' }); } catch (e) { toast({ title: 'Falha ao reenviar', description: e.response?.data?.error || e.message, variant: 'destructive' }); } };
   const cancelInvite = async (inv) => { try { await manage({ action: 'cancel_invitation', invitation_id: inv.id }); toast({ title: 'Convite cancelado' }); load(); } catch (e) { toast({ title: 'Falha ao cancelar', description: e.message, variant: 'destructive' }); } };
   const toggleActive = async (member, active) => { try { await manage({ action: 'update_member', user_id: member.id, active, permissions: member.permissions || {} }); setData(d => ({ ...d, users: d.users.map(u => u.id === member.id ? { ...u, active } : u) })); } catch (e) { toast({ title: 'Falha ao atualizar acesso', description: e.message, variant: 'destructive' }); } };
 
