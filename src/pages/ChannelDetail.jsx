@@ -83,7 +83,7 @@ export default function ChannelDetail() {
         </div>
         <Button variant="outline" onClick={syncReviews} disabled={syncing}>
           <RefreshCw className={`w-4 h-4 mr-2 ${syncing ? 'animate-spin' : ''}`} />
-          {syncing ? 'Sincronizando...' : 'Sincronizar avaliações'}
+          {syncing ? 'Sincronizando...' : 'Sincronizar canal'}
         </Button>
       </div>
 
