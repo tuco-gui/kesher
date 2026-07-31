@@ -19,8 +19,8 @@ export default function OverviewTab({ clientId }) {
         const chs = await base44.entities.Channel.filter({ client_id: clientId, status: 'ativo' });
         const map = {};
         await Promise.all(chs.map(async ch => {
-          const rs = await base44.entities.Review.filter({ channel_id: ch.id }, '-created_date', 500);
-          map[ch.id] = rs;
+          const report = await base44.functions.invoke('getChannelReport', { client_id: clientId, channel_id: ch.id });
+          map[ch.id] = report.data?.reviews || [];
         }));
         setChannels(chs);
         setReviewsByChannel(map);
@@ -42,11 +42,12 @@ export default function OverviewTab({ clientId }) {
   }
 
   const avg = (rs) => rs.length ? (rs.reduce((s, r) => s + (r.rating || 0), 0) / rs.length).toFixed(1) : '0.0';
-  const responded = (rs) => rs.filter(r => r.response_status === 'respondida').length;
+  const responded = (rs) => rs.filter(r => ['respondida', 'posted', 'generated'].includes(r.response_status)).length;
   const lastDate = (rs) => {
     if (!rs.length) return '—';
-    const sorted = [...rs].sort((a, b) => new Date(b.created_date) - new Date(a.created_date));
-    return new Date(sorted[0].created_date).toLocaleDateString('pt-BR');
+    const dateOf = r => r.reviewed_at || r.review_date || r.created_date;
+    const sorted = [...rs].sort((a, b) => new Date(dateOf(b)) - new Date(dateOf(a)));
+    return dateOf(sorted[0]) ? new Date(dateOf(sorted[0])).toLocaleDateString('pt-BR') : '—';
   };
 
   return (
