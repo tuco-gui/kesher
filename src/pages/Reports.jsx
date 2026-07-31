@@ -25,6 +25,7 @@ export default function Reports() {
   const isAdmin = user?.role === 'admin';
   const [clients, setClients] = useState([]);
   const [clientChannels, setClientChannels] = useState([]);
+  const [workspaceChannels, setWorkspaceChannels] = useState([]);
   const [reviews, setReviews] = useState([]);
   const [loading, setLoading] = useState(true);
   const [clientFilter, setClientFilter] = useState('');
@@ -36,7 +37,10 @@ export default function Reports() {
     (async () => {
       try {
         const response = await base44.functions.invoke('getAccessibleWorkspace');
-        setClients(response.data?.clients || []);
+        const nextClients = response.data?.clients || [];
+        setClients(nextClients);
+        setWorkspaceChannels(response.data?.channels || []);
+        if (nextClients.length === 1) setClientFilter(nextClients[0].id);
       } catch (e) { console.error(e); }
       setLoading(false);
     })();
@@ -44,13 +48,10 @@ export default function Reports() {
 
   useEffect(() => {
     if (!clientFilter) { setClientChannels([]); setReviews([]); setChannelFilter(''); return; }
-    (async () => {
-      try {
-        const response = await base44.functions.invoke('getAccessibleWorkspace');
-        setClientChannels((response.data?.channels || []).filter((channel) => channel.client_id === clientFilter));
-      } catch (e) { console.error(e); }
-    })();
-  }, [clientFilter]);
+    const nextChannels = workspaceChannels.filter((channel) => channel.client_id === clientFilter);
+    setClientChannels(nextChannels);
+    setChannelFilter(nextChannels.length === 1 ? nextChannels[0].id : '');
+  }, [clientFilter, workspaceChannels]);
 
   useEffect(() => {
     if (!channelFilter) { setReviews([]); return; }
@@ -94,7 +95,7 @@ export default function Reports() {
 
       <div className="flex flex-wrap gap-4 mb-6">
         <div className="w-56">
-          <Label className="mb-1.5 block">Cliente</Label>
+          <Label className="mb-1.5 block">Negócio</Label>
           <Select value={clientFilter} onValueChange={v => { setClientFilter(v); setChannelFilter(''); }}>
             <SelectTrigger><SelectValue placeholder="Selecione um cliente" /></SelectTrigger>
             <SelectContent>{clients.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent>
