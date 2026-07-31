@@ -191,7 +191,6 @@ export default function Settings() {
           <Button variant="outline" onClick={handleInventorySupabase} disabled={inventoryingSupabase || loading} className="w-fit"><Database className="w-4 h-4 mr-2" /> {inventoryingSupabase ? 'Lendo estrutura...' : 'Ler estrutura do Supabase'}</Button>
           <Button variant="outline" onClick={handleReadReviewflow} disabled={readingReviewflow || loading} className="w-fit"><Database className="w-4 h-4 mr-2" /> {readingReviewflow ? 'Lendo ReviewFlow...' : 'Ler dados do ReviewFlow'}</Button>
           <Button variant="outline" onClick={handleSyncReviewflow} disabled={syncingReviewflow || loading} className="w-fit"><Database className="w-4 h-4 mr-2" /> {syncingReviewflow ? 'Sincronizando...' : 'Sincronizar organização e clientes'}</Button>
-          <Button variant="outline" onClick={handleSyncConfiguration} disabled={syncingConfiguration || loading} className="w-fit"><Database className="w-4 h-4 mr-2" /> {syncingConfiguration ? 'Mapeando configuração...' : 'Sincronizar configuração do Taborda'}</Button>
         </div>
         {supabaseResult && (
           <div className={`p-3 rounded-lg text-sm ${supabaseResult.success ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-red-50 text-red-700 border border-red-200'}`}>
