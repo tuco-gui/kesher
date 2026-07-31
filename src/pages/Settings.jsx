@@ -190,6 +190,7 @@ export default function Settings() {
       <p className="text-muted-foreground mb-6">Integrações e preferências técnicas do sistema</p>
 
       {isAgencyAdmin ? (
+      <>
       <div className="mb-3"><h2 className="text-lg font-semibold">Integrações do sistema</h2><p className="text-sm text-muted-foreground">Credenciais e conexões usadas pelas automações.</p></div>
       <div className="grid gap-6 max-w-2xl mb-8">
         <Card className="p-6">
@@ -292,6 +293,7 @@ export default function Settings() {
           </div>
         )}
       </div>
+      </>
       ) : (
         <Card className="p-6 max-w-2xl mb-8">
           <div className="flex items-center gap-3 mb-4">
