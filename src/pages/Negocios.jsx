@@ -23,8 +23,8 @@ export default function Negocios() {
   const load = async () => {
     setLoading(true);
     try {
-      const biz = await base44.entities.BusinessProfile.list('-created_date', 200);
-      setBusinesses(isAdmin ? biz : biz.filter(b => b.assigned_user_id === user?.id));
+      const response = await base44.functions.invoke('getAccessibleWorkspace');
+      setBusinesses(response.data?.businesses || []);
     } catch (e) {
       console.error(e);
     }
