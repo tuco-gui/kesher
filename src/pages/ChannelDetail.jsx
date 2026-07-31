@@ -60,6 +60,42 @@ export default function ChannelDetail() {
     }
   };
 
+  const refreshReport = async () => {
+    const refreshed = await base44.functions.invoke('getChannelReport', { client_id: id, channel_id: channelId });
+    setReviews(refreshed.data?.reviews || []);
+  };
+
+  const generateResponse = async (review) => {
+    try {
+      const result = await base44.functions.invoke('generateReviewResponse', {
+        client_id: id,
+        channel_id: channelId,
+        google_review_id: review.google_review_id,
+        rating: review.rating,
+        reviewer_name: review.reviewer_name,
+        comment: review.comment,
+      });
+      if (result.data?.success) {
+        alert('Resposta gerada. Revise o texto antes de publicar.\\n\\n' + result.data.response);
+        await refreshReport();
+      } else alert(result.data?.error || 'Não foi possível gerar a resposta.');
+    } catch (e) { alert(e?.response?.data?.error || e?.data?.error || e.message || 'Falha ao gerar resposta.'); }
+  };
+
+  const publishResponse = async (review) => {
+    if (!review.generated_response) return;
+    if (!window.confirm('Publicar esta única resposta no Google?')) return;
+    try {
+      const result = await base44.functions.invoke('postGoogleReviewReply', {
+        review_id: review.id,
+        comment: review.generated_response,
+        confirm_publish: true,
+      });
+      if (result.data?.success) { alert('Resposta publicada com sucesso no Google.'); await refreshReport(); }
+      else alert(result.data?.error || 'Não foi possível publicar a resposta.');
+    } catch (e) { alert(e?.response?.data?.error || e?.data?.error || e.message || 'Falha ao publicar resposta.'); }
+  };
+
   const syncReviews = async () => {
     setSyncing(true);
     try {
@@ -132,7 +168,7 @@ export default function ChannelDetail() {
       </div>
 
       <Card className="p-6 mb-6"><h3 className="font-semibold mb-4">Distribuição de Estrelas</h3><RatingChart distribution={dist} /></Card>
-      <Card className="p-6"><h3 className="font-semibold mb-4">Avaliações</h3><ReviewsTable reviews={filtered} /></Card>
+      <Card className="p-6"><h3 className="font-semibold mb-4">Avaliações</h3><ReviewsTable reviews={filtered} onGenerate={generateResponse} onPublish={publishResponse} /></Card>
     </div>
   );
 }
