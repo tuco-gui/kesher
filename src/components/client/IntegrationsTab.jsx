@@ -26,7 +26,7 @@ const statusBadge = {
 
 export default function IntegrationsTab({ clientId }) {
   const { user } = useAuth();
-  const isAdmin = user?.role === 'admin';
+  const isAdmin = user?.role === 'admin' || user?.account_role === 'company_admin' || Boolean(user?.permissions?.edit);
   const [integrations, setIntegrations] = useState([]);
   const [loading, setLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -41,7 +41,8 @@ export default function IntegrationsTab({ clientId }) {
   const load = async () => {
     setLoading(true);
     try {
-      const ints = await base44.entities.Integration.filter({ client_id: clientId });
+      const workspace = await base44.functions.invoke('getAccessibleWorkspace');
+      const ints = (workspace.data?.integrations || []).filter(i => i.client_id === clientId);
       setIntegrations(ints);
     } catch (e) { console.error(e); }
     setLoading(false);
@@ -75,9 +76,9 @@ export default function IntegrationsTab({ clientId }) {
 
     try {
       if (editTarget) {
-        await base44.entities.Integration.update(editTarget.id, { credentials, status: 'conectado' });
+        await base44.functions.invoke('manageClientResource', { action: 'update', resource: 'integration', client_id: clientId, id: editTarget.id, data: { credentials, status: 'conectado' } });
       } else {
-        await base44.entities.Integration.create({ client_id: clientId, integration_type: integType, credentials, status: 'conectado' });
+        await base44.functions.invoke('manageClientResource', { action: 'create', resource: 'integration', client_id: clientId, data: { integration_type: integType, credentials, status: 'conectado' } });
       }
       toast({ title: 'Integração salva', description: 'Credenciais atualizadas com sucesso.' });
       setDialogOpen(false);
@@ -88,7 +89,7 @@ export default function IntegrationsTab({ clientId }) {
   };
 
   const handleDelete = async (integ) => {
-    await base44.entities.Integration.delete(integ.id);
+    await base44.functions.invoke('manageClientResource', { action: 'delete', resource: 'integration', client_id: clientId, id: integ.id });
     toast({ title: 'Integração removida' });
     load();
   };
