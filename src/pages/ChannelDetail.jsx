@@ -49,7 +49,9 @@ export default function ChannelDetail() {
       window.dispatchEvent(new CustomEvent('reviewflow:reviews-synced'));
       const supabaseInfo = data.reviewflow_sync?.status === 'synced'
         ? ` Supabase: ${data.reviewflow_sync.created || 0} novas e ${data.reviewflow_sync.updated || 0} atualizadas.`
-        : '';
+        : data.reviewflow_sync?.status === 'skipped'
+          ? ` Supabase não sincronizado: ${data.reviewflow_sync.error || 'vínculo pendente'}.`
+          : '';
       alert(`Sincronização concluída: ${data.fetched || 0} encontradas, ${data.created || 0} novas e ${data.updated || 0} atualizadas.${supabaseInfo}`);
     } catch (e) {
       console.error(e);
