@@ -84,6 +84,15 @@ export default function ChannelDetail() {
     } catch (e) { alert(e?.response?.data?.error || e?.data?.error || e.message || 'Falha ao gerar resposta.'); }
   };
 
+  const excludeReview = async (review) => {
+    if (!window.confirm('Bloquear esta avaliação na automação e remover a resposta publicada no Google?')) return;
+    try {
+      const result = await base44.functions.invoke('excludeReview', { review_id: review.base44_review_id || review.id, confirm: true });
+      if (result.data?.success) { await refreshReport(); }
+      else alert(result.data?.error || 'Não foi possível excluir a avaliação.');
+    } catch (e) { alert(e?.response?.data?.error || e?.data?.error || e.message || 'Falha ao excluir avaliação.'); }
+  };
+
   const publishResponse = async (review) => {
     if (!review.generated_response) return;
     if (!window.confirm('Publicar esta única resposta no Google?')) return;
@@ -170,7 +179,7 @@ export default function ChannelDetail() {
       </div>
 
       <Card className="p-6 mb-6"><h3 className="font-semibold mb-4">Distribuição de Estrelas</h3><RatingChart distribution={dist} /></Card>
-      <Card className="p-6"><h3 className="font-semibold mb-4">Avaliações</h3><ReviewsTable reviews={filtered} onGenerate={generateResponse} onPublish={publishResponse} /></Card>
+      <Card className="p-6"><h3 className="font-semibold mb-4">Avaliações</h3><ReviewsTable reviews={filtered} onGenerate={generateResponse} onPublish={publishResponse} onExclude={excludeReview} /></Card>
     </div>
   );
 }
