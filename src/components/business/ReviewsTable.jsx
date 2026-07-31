@@ -60,7 +60,7 @@ export default function ReviewsTable({ reviews, showClient = false, clientNameFn
                   <div className="flex gap-1">
                     {!r.do_not_reply && onGenerate && !r.generated_response && r.response_status !== 'posted' && <Button size="sm" variant="outline" onClick={() => onGenerate(r)}><Sparkles className="w-3.5 h-3.5 mr-1" /> Gerar</Button>}
                     {!r.do_not_reply && onPublish && r.generated_response && r.response_status !== 'posted' && <Button size="sm" onClick={() => onPublish(r)}><Send className="w-3.5 h-3.5 mr-1" /> Publicar</Button>}
-                    {!r.do_not_reply && onExclude && <Button size="sm" variant="ghost" className="text-red-700 hover:text-red-800" onClick={() => onExclude(r)} title="Bloquear automação"><Ban className="w-3.5 h-3.5" /></Button>}
+                    {onExclude && <Button size="sm" variant="ghost" className="text-red-700 hover:text-red-800" onClick={() => onExclude(r)} title={r.do_not_reply ? 'Remover resposta publicada' : 'Bloquear automação'}><Ban className="w-3.5 h-3.5 mr-1" />{r.do_not_reply ? 'Remover resposta' : ''}</Button>}
                   </div>
                 </td>
               )}
