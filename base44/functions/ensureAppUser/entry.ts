@@ -38,6 +38,7 @@ export default async function(req: Request) {
     }
 
     const subscriptions = await base44.asServiceRole.entities.UserSubscription.filter({ user_id: appUser.id }, '-created_date', 10);
+    const isAgencyOwner = authUser.role === 'admin' && invitedAccountRole === 'agency_owner';
     if (!subscriptions?.length) {
       const now = new Date();
       const hasClientMembership = invitation && Array.isArray(invitation.client_ids) && invitation.client_ids.length > 0;
@@ -45,14 +46,21 @@ export default async function(req: Request) {
       await base44.asServiceRole.entities.UserSubscription.create({
         user_id: appUser.id,
         email,
-        plan: authUser.role === 'admin' && invitedAccountRole === 'agency_owner'
+        plan: isAgencyOwner
           ? 'lifetime'
           : hasClientMembership ? 'client_member' : 'trial',
         status: 'active',
-        trial_started_at: authUser.role === 'admin' && invitedAccountRole === 'agency_owner' ? null : (hasClientMembership ? null : now.toISOString()),
-        trial_ends_at: authUser.role === 'admin' && invitedAccountRole === 'agency_owner' ? null : (hasClientMembership ? null : trialEnds.toISOString()),
+        trial_started_at: isAgencyOwner ? null : (hasClientMembership ? null : now.toISOString()),
+        trial_ends_at: isAgencyOwner ? null : (hasClientMembership ? null : trialEnds.toISOString()),
         client_id: hasClientMembership ? invitation.client_ids[0] : '',
         whatsapp_number: '5511951783049',
+      });
+    } else if (isAgencyOwner && subscriptions[0].plan !== 'lifetime') {
+      await base44.asServiceRole.entities.UserSubscription.update(subscriptions[0].id, {
+        plan: 'lifetime',
+        status: 'active',
+        trial_started_at: null,
+        trial_ends_at: null,
       });
     }
 
