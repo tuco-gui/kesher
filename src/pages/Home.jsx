@@ -1,54 +1,42 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
+import { useAuth } from '@/lib/AuthContext';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Users, Radio, Star, ArrowRight } from 'lucide-react';
+import { Building2, Radio, BarChart3, ArrowRight } from 'lucide-react';
 
 export default function Home() {
-  const [stats, setStats] = useState({ clients: 0, channels: 0, reviews: 0 });
+  const { user } = useAuth();
+  const [stats, setStats] = useState({ businesses: 0, channels: 0 });
+  const [agencyAdmin, setAgencyAdmin] = useState(user?.role === 'admin');
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     (async () => {
       try {
-        const [clients, channels] = await Promise.all([
-          base44.entities.Client.list(),
-          base44.entities.Channel.list(),
-        ]);
-        const connectedChannels = channels.filter(c => c.status === 'ativo');
-        const reports = await Promise.all(
-          connectedChannels.map(async channel => {
-            const result = await base44.functions.invoke('getChannelReport', {
-              client_id: channel.client_id,
-              channel_id: channel.id,
-            });
-            return result.data?.reviews || [];
-          }),
+        const response = await base44.functions.invoke('getAccessibleWorkspace');
+        const workspace = response.data || {};
+        setAgencyAdmin(workspace.agency_admin ?? user?.role === 'admin');
+        const connectedChannels = (workspace.channels || []).filter(channel =>
+          ['ativo', 'connected', 'active'].includes(String(channel.status || '').toLowerCase())
         );
-        const uniqueReviews = new Set(reports.flat().map(review =>
-          String(review.google_review_id || review.id).split('/').pop()
-        ));
-        setStats({
-          clients: clients.length,
-          channels: connectedChannels.length,
-          reviews: uniqueReviews.size,
-        });
+        setStats({ businesses: (workspace.clients || []).length, channels: connectedChannels.length });
       } catch (e) { console.error(e); }
       setLoading(false);
     })();
-  }, []);
+  }, [user]);
 
   const cards = [
-    { label: 'Total de Clientes', value: stats.clients, icon: Users, accent: 'bg-primary' },
-    { label: 'Canais Conectados', value: stats.channels, icon: Radio, accent: 'bg-primary' },
-    { label: 'Total de Avaliações', value: stats.reviews, icon: Star, accent: 'bg-emerald-600' },
+    { label: 'Total de negócios', value: stats.businesses, icon: Building2, accent: 'bg-primary', href: '/clients' },
+    { label: 'Canais conectados', value: stats.channels, icon: Radio, accent: 'bg-primary', href: '/clients' },
+    { label: 'Relatórios', value: 'Abrir', icon: BarChart3, accent: 'bg-emerald-600', href: '/dashboard' },
   ];
 
   return (
     <div>
       <h1 className="text-3xl font-bold tracking-tight mb-1">Kesher</h1>
-      <p className="text-muted-foreground mb-8">Hub de automações sociais para seus clientes e canais</p>
+      <p className="text-muted-foreground mb-8">{agencyAdmin ? 'Hub de automações sociais para seus clientes e canais' : 'Visão geral dos seus negócios e canais conectados'}</p>
 
       <div className="grid gap-4 sm:grid-cols-3 mb-8">
         {cards.map(c => (
