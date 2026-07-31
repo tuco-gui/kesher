@@ -45,10 +45,12 @@ export default async function(req: Request) {
       await base44.asServiceRole.entities.UserSubscription.create({
         user_id: appUser.id,
         email,
-        plan: hasClientMembership ? 'client_member' : 'trial',
+        plan: authUser.role === 'admin' && invitedAccountRole === 'agency_owner'
+          ? 'lifetime'
+          : hasClientMembership ? 'client_member' : 'trial',
         status: 'active',
-        trial_started_at: hasClientMembership ? null : now.toISOString(),
-        trial_ends_at: hasClientMembership ? null : trialEnds.toISOString(),
+        trial_started_at: authUser.role === 'admin' && invitedAccountRole === 'agency_owner' ? null : (hasClientMembership ? null : now.toISOString()),
+        trial_ends_at: authUser.role === 'admin' && invitedAccountRole === 'agency_owner' ? null : (hasClientMembership ? null : trialEnds.toISOString()),
         client_id: hasClientMembership ? invitation.client_ids[0] : '',
         whatsapp_number: '5511951783049',
       });
