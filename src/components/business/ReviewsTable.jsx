@@ -1,4 +1,6 @@
 import StarRating from '@/components/business/StarRating';
+import { Button } from '@/components/ui/button';
+import { Sparkles, Send } from 'lucide-react';
 
 const statusConfig = {
   respondida: { label: "Respondida", className: "bg-emerald-50 text-emerald-700 border border-emerald-200" },
@@ -11,7 +13,7 @@ const statusConfig = {
   pending: { label: "Pendente", className: "bg-amber-50 text-amber-700 border border-amber-200" },
 };
 
-export default function ReviewsTable({ reviews, showClient = false, clientNameFn }) {
+export default function ReviewsTable({ reviews, showClient = false, clientNameFn, onGenerate, onPublish }) {
   if (!reviews.length) {
     return (
       <div className="py-16 text-center text-muted-foreground">
@@ -31,6 +33,7 @@ export default function ReviewsTable({ reviews, showClient = false, clientNameFn
             <th className="pb-3 pr-4 font-medium">Comentário</th>
             <th className="pb-3 pr-4 font-medium">Status</th>
             <th className="pb-3 font-medium">Data</th>
+            {(onGenerate || onPublish) && <th className="pb-3 font-medium">Ações</th>}
           </tr>
         </thead>
         <tbody>
@@ -48,6 +51,14 @@ export default function ReviewsTable({ reviews, showClient = false, clientNameFn
               <td className="py-3 text-sm text-muted-foreground whitespace-nowrap">
                 {(r.reviewed_at || r.review_date || r.created_date) ? new Date(r.reviewed_at || r.review_date || r.created_date).toLocaleDateString('pt-BR') : '—'}
               </td>
+              {(onGenerate || onPublish) && (
+                <td className="py-3 whitespace-nowrap">
+                  <div className="flex gap-1">
+                    {onGenerate && !r.generated_response && r.response_status !== 'posted' && <Button size="sm" variant="outline" onClick={() => onGenerate(r)}><Sparkles className="w-3.5 h-3.5 mr-1" /> Gerar</Button>}
+                    {onPublish && r.generated_response && r.response_status !== 'posted' && <Button size="sm" onClick={() => onPublish(r)}><Send className="w-3.5 h-3.5 mr-1" /> Publicar</Button>}
+                  </div>
+                </td>
+              )}
             </tr>
           ))}
         </tbody>
