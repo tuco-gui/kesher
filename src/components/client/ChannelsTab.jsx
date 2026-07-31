@@ -75,7 +75,12 @@ export default function ChannelsTab({ clientId }) {
       if (data.error) { toast({ title: 'Erro', description: data.error, variant: 'destructive' }); }
       else { setLocations(data.locations || []); }
     } catch (e) {
-      toast({ title: 'Erro', description: 'Falha ao buscar locations', variant: 'destructive' });
+      const details = e?.response?.data || e?.data || {};
+      toast({
+        title: 'Erro ao buscar locations',
+        description: details.error || details.detail || e.message || 'Falha ao consultar a Zernio.',
+        variant: 'destructive',
+      });
     }
     setLoadingLocations(false);
   };
