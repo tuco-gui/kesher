@@ -5,7 +5,7 @@ import { useAuth } from '@/lib/AuthContext';
 
 const baseNavItems = [
 { label: "Início", path: "/", icon: Home },
-{ label: "Clientes", path: "/clients", icon: Users },
+{ label: "Contas", path: "/clients", icon: Users },
 { label: "Relatórios", path: "/dashboard", icon: BarChart3 }];
 
 
@@ -23,7 +23,7 @@ export default function Layout() {
   const { user, logout } = useAuth();
   const isAdmin = user?.role === 'admin' && (!user.account_role || user.account_role === 'agency_owner');
   const isCompanyUser = !isAdmin && Array.isArray(user?.company_ids) && user.company_ids.length > 0;
-  const navItems = isAdmin ? [...baseNavItems, ...adminNavItems] : isCompanyUser ? [...baseNavItems.map(item => item.label === 'Clientes' ? { ...item, label: 'Negócios' } : item), ...companyNavItems] : baseNavItems;
+  const navItems = isAdmin ? [...baseNavItems, ...adminNavItems] : isCompanyUser ? [...baseNavItems.map(item => item.label === 'Contas' ? { ...item, label: 'Negócios' } : item), ...companyNavItems] : baseNavItems;
 
   const isActive = (path) => path === "/" ? location.pathname === "/" : location.pathname.startsWith(path);
 
