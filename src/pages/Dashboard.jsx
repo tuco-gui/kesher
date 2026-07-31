@@ -19,6 +19,7 @@ export default function Dashboard() {
   const { user } = useAuth();
   const { toast } = useToast();
   const isAdmin = user?.role === 'admin';
+  const [agencyAdmin, setAgencyAdmin] = useState(isAdmin);
   const [clients, setClients] = useState([]);
   const [channels, setChannels] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -30,6 +31,7 @@ export default function Dashboard() {
     try {
       const response = await base44.functions.invoke('getAccessibleWorkspace');
       const workspace = response.data || {};
+      setAgencyAdmin(workspace.agency_admin ?? isAdmin);
       setClients(workspace.clients || []);
       setChannels(workspace.channels || []);
     } catch (e) { console.error(e); }
@@ -63,17 +65,31 @@ export default function Dashboard() {
     <div>
       <div className="flex items-center justify-between mb-6">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">Clientes</h1>
-          <p className="text-muted-foreground mt-1">Gerencie seus clientes e canais</p>
+          <h1 className="text-2xl font-bold tracking-tight">{agencyAdmin ? 'Visão geral da agência' : 'Visão geral da empresa'}</h1>
+          <p className="text-muted-foreground mt-1">{agencyAdmin ? 'Acompanhe seus negócios e canais conectados' : 'Acompanhe seus negócios e canais autorizados'}</p>
         </div>
-        {isAdmin && <Button onClick={() => setDialogOpen(true)}><Plus className="w-4 h-4 mr-2" /> Novo Cliente</Button>}
+        {agencyAdmin && <Button onClick={() => setDialogOpen(true)}><Plus className="w-4 h-4 mr-2" /> Novo Negócio</Button>}
       </div>
 
       {loading ? (
         <div className="py-12 text-center text-muted-foreground">Carregando...</div>
-      ) : clients.length === 0 ? (
-        <Card className="p-12 text-center text-muted-foreground">Nenhum cliente disponível.</Card>
       ) : (
+        <>
+          <div className="grid gap-4 sm:grid-cols-2 mb-6">
+            <Card className="p-5 cursor-pointer hover:shadow-md transition-shadow" onClick={() => navigate('/clients')}>
+              <div className="text-sm text-muted-foreground">Total de negócios</div>
+              <div className="text-3xl font-bold mt-1">{clients.length}</div>
+              <div className="text-xs text-muted-foreground mt-2">Negócios disponíveis para este acesso</div>
+            </Card>
+            <Card className="p-5 cursor-pointer hover:shadow-md transition-shadow" onClick={() => navigate('/reports')}>
+              <div className="text-sm text-muted-foreground">Canais conectados</div>
+              <div className="text-3xl font-bold mt-1">{channels.length}</div>
+              <div className="text-xs text-muted-foreground mt-2">Canais autorizados neste ambiente</div>
+            </Card>
+          </div>
+          {clients.length === 0 ? (
+            <Card className="p-12 text-center text-muted-foreground">Nenhum negócio disponível para este usuário.</Card>
+          ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {clients.map(c => {
             const chs = channelsFor(c.id);
@@ -92,6 +108,8 @@ export default function Dashboard() {
             );
           })}
         </div>
+          )}
+        </>
       )}
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
