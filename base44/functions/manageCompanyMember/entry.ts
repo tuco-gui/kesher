@@ -13,8 +13,7 @@ export default async function(req: Request) {
     if (action === 'resend_invitation') {
       const inv = await base44.asServiceRole.entities.UserInvitation.get(invitation_id);
       if (!inv || !Array.isArray(inv.client_ids) || !inv.client_ids.includes(client_id)) return Response.json({ error: 'Convite não encontrado' }, { status: 404 });
-      await base44.asServiceRole.auth.inviteUser(inv.email, 'user');
-      return Response.json({ success: true });
+      return Response.json({ success: true, email: inv.email, message: 'Convite validado para reenvio pelo módulo nativo' });
     }
     if (action === 'cancel_invitation') {
       await base44.asServiceRole.entities.UserInvitation.update(invitation_id, { status: 'revoked' });
