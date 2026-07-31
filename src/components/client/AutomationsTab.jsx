@@ -83,8 +83,9 @@ export default function AutomationsTab({ clientId, channels = [] }) {
       if (mode === 'manual') {
         const positiveFilled = positive.filter((item) => item.trim());
         const negativeFilled = negative.filter((item) => item.trim());
-        if (!positiveFilled.length || !negativeFilled.length) {
-          toast({ title: 'Templates incompletos', description: 'Preencha pelo menos um template positivo e um negativo.', variant: 'destructive' });
+        const hasEmptySlot = positive.some((item) => !item.trim()) || negative.some((item) => !item.trim());
+        if (!positiveFilled.length || !negativeFilled.length || hasEmptySlot) {
+          toast({ title: 'Templates incompletos', description: 'Preencha ou remova todos os campos adicionados. É necessário ter pelo menos um positivo e um negativo.', variant: 'destructive' });
           return;
         }
         config.positive_templates = positiveFilled;
