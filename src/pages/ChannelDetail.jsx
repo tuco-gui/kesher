@@ -5,6 +5,8 @@ import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { ArrowLeft, Star, CheckCircle, Clock, TrendingUp, RefreshCw } from 'lucide-react';
 import StatCard from '@/components/business/StatCard';
 import RatingChart from '@/components/client/RatingChart';
@@ -22,6 +24,8 @@ export default function ChannelDetail() {
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
   const [syncing, setSyncing] = useState(false);
+  const [editingReview, setEditingReview] = useState(null);
+  const [editingText, setEditingText] = useState('');
 
   useEffect(() => {
     (async () => {
@@ -85,12 +89,40 @@ export default function ChannelDetail() {
   };
 
   const excludeReview = async (review) => {
-    if (!window.confirm('Bloquear esta avaliação na automação e remover a resposta publicada no Google?')) return;
+    if (!window.confirm('Bloquear esta avaliação na automação? A resposta atual será preservada.')) return;
     try {
       const result = await base44.functions.invoke('excludeReview', { review_id: review.base44_review_id || review.id, confirm: true });
       if (result.data?.success) { await refreshReport(); }
-      else alert(result.data?.error || 'Não foi possível excluir a avaliação.');
+      else alert(result.data?.error || 'Não foi possível bloquear a avaliação.');
     } catch (e) { alert(e?.response?.data?.error || e?.data?.error || e.message || 'Falha ao excluir avaliação.'); }
+  };
+
+  const deleteResponse = async (review) => {
+    if (!window.confirm('Excluir somente a resposta desta avaliação? A avaliação continuará cadastrada.')) return;
+    try {
+      const result = await base44.functions.invoke('deleteReviewResponse', { review_id: review.base44_review_id || review.id, confirm: true });
+      if (result.data?.success) { await refreshReport(); }
+      else alert(result.data?.error || 'Não foi possível excluir a resposta.');
+    } catch (e) { alert(e?.response?.data?.error || e?.data?.error || e.message || 'Falha ao excluir resposta.'); }
+  };
+
+  const editResponse = (review) => {
+    setEditingReview(review);
+    setEditingText(review.generated_response || review.response_text || '');
+  };
+
+  const saveEditedResponse = async () => {
+    if (!editingReview || !editingText.trim()) return;
+    try {
+      const result = await base44.functions.invoke('postGoogleReviewReply', {
+        review_id: editingReview.base44_review_id || editingReview.id,
+        comment: editingText.trim(),
+        confirm_publish: true,
+        edit_existing: true,
+      });
+      if (result.data?.success) { setEditingReview(null); await refreshReport(); }
+      else alert(result.data?.error || 'Não foi possível editar a resposta.');
+    } catch (e) { alert(e?.response?.data?.error || e?.data?.error || e.message || 'Falha ao editar resposta.'); }
   };
 
   const publishResponse = async (review) => {
@@ -179,7 +211,15 @@ export default function ChannelDetail() {
       </div>
 
       <Card className="p-6 mb-6"><h3 className="font-semibold mb-4">Distribuição de Estrelas</h3><RatingChart distribution={dist} /></Card>
-      <Card className="p-6"><h3 className="font-semibold mb-4">Avaliações</h3><ReviewsTable reviews={filtered} onGenerate={generateResponse} onPublish={publishResponse} onExclude={excludeReview} /></Card>
+      <Card className="p-6"><h3 className="font-semibold mb-4">Avaliações</h3><ReviewsTable reviews={filtered} onGenerate={generateResponse} onPublish={publishResponse} onExclude={excludeReview} onDeleteResponse={deleteResponse} onEditResponse={editResponse} /></Card>
+
+      <Dialog open={!!editingReview} onOpenChange={(open) => !open && setEditingReview(null)}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Editar resposta publicada</DialogTitle></DialogHeader>
+          <div className="py-4"><Label htmlFor="edited-response">Texto da resposta</Label><Textarea id="edited-response" value={editingText} onChange={e => setEditingText(e.target.value)} className="mt-2 min-h-32" /></div>
+          <DialogFooter><Button variant="outline" onClick={() => setEditingReview(null)}>Cancelar</Button><Button onClick={saveEditedResponse} disabled={!editingText.trim()}>Salvar e publicar</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
