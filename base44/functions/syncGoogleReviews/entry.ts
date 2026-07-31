@@ -14,7 +14,7 @@ function getSecret(name: string): string {
 
 function normalizeUrl(value: string): string {
   if (!value) return '';
-  const withProtocol = /^https?:\\/\\//i.test(value) ? value : 'https://' + value;
+  const withProtocol = value.startsWith('http://') || value.startsWith('https://') ? value : 'https://' + value;
   return withProtocol.replace(/\\/+$/, '');
 }
 
