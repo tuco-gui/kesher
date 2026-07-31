@@ -47,11 +47,16 @@ function mapReview(review: any, clientName = '') {
 }
 
 async function readSupabase(baseUrl: string, serviceKey: string, path: string) {
-  const response = await fetch(baseUrl + '/rest/v1/' + path, {
+  const separator = path.includes('?') ? '&' : '?';
+  const cacheBustedPath = path + separator + '_kesher_ts=' + Date.now();
+  const response = await fetch(baseUrl + '/rest/v1/' + cacheBustedPath, {
+    cache: 'no-store',
     headers: {
       apikey: serviceKey,
       Authorization: 'Bearer ' + serviceKey,
       'Accept-Profile': 'reviewflow',
+      'Cache-Control': 'no-cache, no-store',
+      Pragma: 'no-cache',
     },
   });
   const raw = await response.text();
