@@ -20,15 +20,19 @@ export default async function(req) {
 
     if (!business) return Response.json({ error: 'Business not found' }, { status: 404 });
 
+    const allChannels = await base44.asServiceRole.entities.Channel.list();
     const channels = business.client_id
-      ? await base44.asServiceRole.entities.Channel.filter({ client_id: business.client_id })
-      : [];
+      ? (allChannels || []).filter((channel) => channel.client_id === business.client_id)
+      : (allChannels || []);
     const currentChannel = (channels || []).find((channel) =>
-      String(channel?.config?.google_location_id || '') === String(business.google_location_id || '')
+      String(channel?.config?.google_location_id || '') === String(business.google_location_id || '') ||
+      String(channel?.config?.zernio_account_id || '') === String(business.zernio_account_id || '')
     ) || (channels || []).find((channel) => channel?.status === 'ativo') || channels?.[0];
     const automations = business.client_id
       ? await base44.asServiceRole.entities.Automation.filter({ client_id: business.client_id })
-      : [];
+      : currentChannel?.id
+        ? await base44.asServiceRole.entities.Automation.filter({ channel_id: currentChannel.id })
+        : [];
     const active = (item) => item?.status === 'ativa';
     const autoReply = (automations || []).find((item) =>
       active(item) && item.automation_type === 'auto_reply_review' && item.channel_id === currentChannel?.id
