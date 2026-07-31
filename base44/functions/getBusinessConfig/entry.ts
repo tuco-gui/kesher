@@ -55,6 +55,7 @@ export default async function(req) {
         evolution_instance_name: business.evolution_instance_name,
         positive_templates: replyConfig.mode === 'manual' ? (replyConfig.positive_templates || []) : [],
         negative_templates: replyConfig.mode === 'manual' ? (replyConfig.negative_templates || []) : [],
+        excluded_review_ids: Array.isArray(replyConfig.excluded_review_ids) ? replyConfig.excluded_review_ids : [],
         last_used_positive_index: replyConfig.last_used_positive_index || 0,
         last_used_negative_index: replyConfig.last_used_negative_index || 0,
         response_mode: replyConfig.mode || 'manual',
