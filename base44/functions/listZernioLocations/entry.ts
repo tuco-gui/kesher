@@ -7,11 +7,13 @@ export default async function(req) {
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
     const body = await req.json();
-    const { client_id } = body;
+    const { client_id, integration_id } = body;
     if (!client_id) return Response.json({ error: 'client_id is required' }, { status: 400 });
 
     const integrations = await base44.asServiceRole.entities.Integration.filter({ client_id, integration_type: 'zernio' });
-    const zernio = integrations[0];
+    const zernio = integration_id
+      ? integrations.find((integration) => integration.id === integration_id)
+      : integrations[0];
     if (!zernio) return Response.json({ error: 'Nenhuma integração Zernio encontrada' }, { status: 404 });
 
     const creds = zernio.credentials || {};
@@ -30,7 +32,13 @@ export default async function(req) {
       });
     }
 
-    if (!resp.ok) return Response.json({ error: `Erro ao buscar locations: HTTP ${resp.status}` }, { status: resp.status });
+    if (!resp.ok) {
+      const detail = await resp.text();
+      return Response.json({
+        error: `Erro ao buscar locations: HTTP ${resp.status}`,
+        detail: detail.substring(0, 300),
+      }, { status: resp.status });
+    }
 
     const data = await resp.json();
     const raw = Array.isArray(data) ? data : (data.locations || data.data || data.items || []);
@@ -45,6 +53,8 @@ export default async function(req) {
 
     return Response.json({ locations });
   } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+    return Response.json({
+      error: error instanceof Error ? error.message : String(error || 'Erro desconhecido'),
+    }, { status: 500 });
   }
 }
