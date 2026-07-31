@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { Checkbox } from '@/components/ui/checkbox';
-import { UserPlus, Trash2 } from 'lucide-react';
+import { UserPlus, Trash2, UserRound, ShieldCheck } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 
 const roleBadge = { admin: 'bg-red-50 text-red-700 border-red-200', user: 'bg-slate-100 text-slate-600 border-slate-200' };
@@ -26,6 +26,7 @@ export default function Usuarios() {
   const [email, setEmail] = useState('');
   const [role, setRole] = useState('user');
   const [selectedClients, setSelectedClients] = useState([]);
+  const [selectedUser, setSelectedUser] = useState(null);
 
   const load = async () => {
     setLoading(true);
@@ -101,7 +102,7 @@ export default function Usuarios() {
               <tbody>
                 {users.map(u => (
                   <tr key={u.id} className="border-b last:border-0 hover:bg-muted/30">
-                    <td className="py-3 pr-4 text-sm font-medium">{u.full_name || '—'}</td>
+                    <td className="py-3 pr-4 text-sm font-medium"><button className="text-left hover:underline" onClick={() => setSelectedUser(u)}>{u.full_name || '—'}</button></td>
                     <td className="py-3 pr-4 text-sm text-muted-foreground">{u.email}</td>
                     <td className="py-3 pr-4"><span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${roleBadge[u.role] || roleBadge.user}`}>{u.role || 'user'}</span></td>
                     <td className="py-3 pr-4 text-sm text-muted-foreground whitespace-nowrap">{u.created_date ? new Date(u.created_date).toLocaleDateString('pt-BR') : '—'}</td>
@@ -113,6 +114,18 @@ export default function Usuarios() {
           </div>
         )}
       </Card>
+
+      <Dialog open={!!selectedUser} onOpenChange={(open) => !open && setSelectedUser(null)}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Perfil e acessos</DialogTitle></DialogHeader>
+          {selectedUser && <div className="space-y-4 py-4">
+            <div className="flex items-center gap-3"><div className="rounded-full bg-slate-100 p-3"><UserRound className="w-5 h-5" /></div><div><p className="font-semibold">{selectedUser.full_name || 'Usuário sem nome'}</p><p className="text-sm text-muted-foreground">{selectedUser.email}</p></div></div>
+            <div className="rounded-lg border p-3"><p className="text-xs uppercase tracking-wide text-muted-foreground mb-2">Permissão</p><div className="flex items-center gap-2 text-sm"><ShieldCheck className="w-4 h-4" />{selectedUser.role === 'admin' ? 'Administrador da agência' : 'Operador'}</div></div>
+            <div><p className="text-xs uppercase tracking-wide text-muted-foreground mb-2">Clientes atribuídos</p>{clients.filter(c => c.assigned_user_id === selectedUser.id).length ? <ul className="space-y-1 text-sm">{clients.filter(c => c.assigned_user_id === selectedUser.id).map(c => <li key={c.id} className="rounded border px-3 py-2">{c.name}</li>)}</ul> : <p className="text-sm text-muted-foreground">Nenhum cliente atribuído no modelo atual.</p>}</div>
+          </div>}
+          <DialogFooter><Button onClick={() => setSelectedUser(null)}>Fechar</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={inviteOpen} onOpenChange={setInviteOpen}>
         <DialogContent>
