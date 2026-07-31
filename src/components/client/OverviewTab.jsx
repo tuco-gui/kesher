@@ -16,7 +16,8 @@ export default function OverviewTab({ clientId }) {
   useEffect(() => {
     (async () => {
       try {
-        const chs = await base44.entities.Channel.filter({ client_id: clientId, status: 'ativo' });
+        const workspace = await base44.functions.invoke('getAccessibleWorkspace');
+        const chs = (workspace.data?.channels || []).filter(ch => ch.client_id === clientId && ch.status === 'ativo');
         const map = {};
         await Promise.all(chs.map(async ch => {
           const report = await base44.functions.invoke('getChannelReport', { client_id: clientId, channel_id: ch.id });
