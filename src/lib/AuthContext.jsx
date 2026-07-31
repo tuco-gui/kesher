@@ -94,6 +94,7 @@ export const AuthProvider = ({ children }) => {
       // Now check if the user is authenticated
       setIsLoadingAuth(true);
       const currentUser = await base44.auth.me();
+      try { await base44.functions.invoke('ensureAppUser'); } catch (syncError) { console.warn('Não foi possível sincronizar o perfil interno do usuário:', syncError); }
       setUser(currentUser);
       setIsAuthenticated(true);
       setIsLoadingAuth(false);
