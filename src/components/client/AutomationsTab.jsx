@@ -16,6 +16,11 @@ const autoTypes = {
   review_notification: { label: 'Notificação de Avaliações', icon: Bell },
 };
 
+const normalizeTemplates = (values) => {
+  const items = Array.isArray(values) ? values.slice(0, 5) : [];
+  return items.length ? items : [''];
+};
+
 const toneOptions = [
   { value: 'profissional', label: 'Profissional' },
   { value: 'amigavel', label: 'Amigável' },
@@ -32,8 +37,8 @@ export default function AutomationsTab({ clientId, channels = [] }) {
   const [channelId, setChannelId] = useState('');
   const [autoType, setAutoType] = useState('auto_reply_review');
   const [mode, setMode] = useState('manual');
-  const [positive, setPositive] = useState(['', '', '']);
-  const [negative, setNegative] = useState(['', '', '']);
+  const [positive, setPositive] = useState(['']);
+  const [negative, setNegative] = useState(['']);
   const [tone, setTone] = useState('profissional');
   const [numbers, setNumbers] = useState([]);
   const [newNumber, setNewNumber] = useState('');
@@ -53,7 +58,7 @@ export default function AutomationsTab({ clientId, channels = [] }) {
   const openAdd = () => {
     setEditTarget(null);
     setName(''); setChannelId(channels[0]?.id || ''); setAutoType('auto_reply_review');
-    setMode('manual'); setPositive(['', '', '']); setNegative(['', '', '']); setTone('profissional');
+    setMode('manual'); setPositive(['']); setNegative(['']); setTone('profissional');
     setNumbers([]); setNewNumber(''); setNotifyOnlyNegative(false);
     setDialogOpen(true);
   };
@@ -63,8 +68,8 @@ export default function AutomationsTab({ clientId, channels = [] }) {
     setName(a.name || ''); setChannelId(a.channel_id); setAutoType(a.automation_type);
     const c = a.config || {};
     setMode(c.mode || 'manual');
-    setPositive((c.positive_templates || ['', '', '']).concat(['', '', '']).slice(0, 3));
-    setNegative((c.negative_templates || ['', '', '']).concat(['', '', '']).slice(0, 3));
+    setPositive(normalizeTemplates(c.positive_templates));
+    setNegative(normalizeTemplates(c.negative_templates));
     setTone(c.response_tone || 'profissional');
     setNumbers(c.notification_numbers || []);
     setNotifyOnlyNegative(!!c.notify_only_negative);
@@ -73,17 +78,22 @@ export default function AutomationsTab({ clientId, channels = [] }) {
 
   const handleSave = async () => {
     if (!channelId) { toast({ title: 'Selecione um canal', variant: 'destructive' }); return; }
-    const config = {};
+    const config = { ...(editTarget?.config || {}) };
     if (autoType === 'auto_reply_review') {
-      config.mode = mode;
       if (mode === 'manual') {
-        config.positive_templates = positive;
-        config.negative_templates = negative;
-        config.last_used_positive_index = editTarget?.config?.last_used_positive_index || 0;
-        config.last_used_negative_index = editTarget?.config?.last_used_negative_index || 0;
-      } else {
-        config.response_tone = tone;
+        const positiveFilled = positive.filter((item) => item.trim());
+        const negativeFilled = negative.filter((item) => item.trim());
+        if (!positiveFilled.length || !negativeFilled.length) {
+          toast({ title: 'Templates incompletos', description: 'Preencha pelo menos um template positivo e um negativo.', variant: 'destructive' });
+          return;
+        }
+        config.positive_templates = positiveFilled;
+        config.negative_templates = negativeFilled;
       }
+      config.mode = mode;
+      config.response_tone = tone;
+      config.last_used_positive_index = Number(config.last_used_positive_index || 0);
+      config.last_used_negative_index = Number(config.last_used_negative_index || 0);
     } else if (autoType === 'review_notification') {
       config.notification_numbers = numbers;
       config.notify_only_negative = notifyOnlyNegative;
@@ -180,11 +190,14 @@ export default function AutomationsTab({ clientId, channels = [] }) {
                   <>
                     <div>
                       <Label className="mb-2 block">Templates Positivos (3)</Label>
-                      {positive.map((t, i) => (<Textarea key={i} value={t} onChange={(e) => { const arr = [...positive]; arr[i] = e.target.value; setPositive(arr); }} rows={2} className="mb-2" placeholder={`Template positivo ${i + 1}...`} />))}
+                      {positive.map((t, i) => (<div key={i} className="flex gap-2 mb-2"><Textarea value={t} onChange={(e) => { const arr = [...positive]; arr[i] = e.target.value; setPositive(arr); }} rows={2} placeholder={`Template positivo ${i + 1}...`} />{positive.length > 1 && <Button type="button" variant="ghost" size="sm" className="text-destructive" onClick={() => setPositive(positive.filter((_, idx) => idx !== i))}><Trash2 className="w-4 h-4" /></Button>}</div>))}
+                      {positive.length < 5 && <Button type="button" variant="outline" size="sm" onClick={() => setPositive([...positive, ''])}><Plus className="w-4 h-4 mr-1" /> Adicionar template</Button>}
                     </div>
                     <div>
                       <Label className="mb-2 block">Templates Negativos (3)</Label>
-                      {negative.map((t, i) => (<Textarea key={i} value={t} onChange={e => { const arr = [...negative]; arr[i] = e.target.value; setNegative(arr); }} rows={2} className="mb-2" placeholder={`Template negativo ${i + 1}...`} />))}                    </div>
+                      {negative.map((t, i) => (<div key={i} className="flex gap-2 mb-2"><Textarea value={t} onChange={e => { const arr = [...negative]; arr[i] = e.target.value; setNegative(arr); }} rows={2} placeholder={`Template negativo ${i + 1}...`} />{negative.length > 1 && <Button type="button" variant="ghost" size="sm" className="text-destructive" onClick={() => setNegative(negative.filter((_, idx) => idx !== i))}><Trash2 className="w-4 h-4" /></Button>}</div>))}
+                      {negative.length < 5 && <Button type="button" variant="outline" size="sm" onClick={() => setNegative([...negative, ''])}><Plus className="w-4 h-4 mr-1" /> Adicionar template</Button>}
+                    </div>
                   </>
                 ) : (
                   <div>
