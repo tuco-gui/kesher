@@ -95,6 +95,7 @@ export default function Usuarios() {
                   <th className="pb-3 pr-4 font-medium">Nome</th>
                   <th className="pb-3 pr-4 font-medium">Email</th>
                   <th className="pb-3 pr-4 font-medium">Role</th>
+                  <th className="pb-3 pr-4 font-medium">Clientes</th>
                   <th className="pb-3 pr-4 font-medium">Data</th>
                   <th className="pb-3 font-medium text-right">Ações</th>
                 </tr>
@@ -105,6 +106,7 @@ export default function Usuarios() {
                     <td className="py-3 pr-4 text-sm font-medium"><button className="text-left hover:underline" onClick={() => setSelectedUser(u)}>{u.full_name || '—'}</button></td>
                     <td className="py-3 pr-4 text-sm text-muted-foreground">{u.email}</td>
                     <td className="py-3 pr-4"><span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${roleBadge[u.role] || roleBadge.user}`}>{u.role || 'user'}</span></td>
+                    <td className="py-3 pr-4 text-sm text-muted-foreground">{u.assigned_clients?.length ? u.assigned_clients.map(c => c.name).join(', ') : 'Nenhum'}</td>
                     <td className="py-3 pr-4 text-sm text-muted-foreground whitespace-nowrap">{u.created_date ? new Date(u.created_date).toLocaleDateString('pt-BR') : '—'}</td>
                     <td className="py-3 text-right">{u.id !== currentUser?.id && <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={() => handleDelete(u)}><Trash2 className="w-3.5 h-3.5" /></Button>}</td>
                   </tr>
