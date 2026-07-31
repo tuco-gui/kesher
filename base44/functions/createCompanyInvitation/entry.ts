@@ -17,8 +17,15 @@ export default async function(req: Request) {
     if (!allowed) return Response.json({ error: 'Sem permissão para convidar nesta empresa' }, { status: 403 });
     // O envio do convite nativo acontece no cliente autenticado via base44.users.inviteUser().
     // Esta função grava apenas o vínculo e as permissões da empresa.
+    // Revoga convites pendentes anteriores para o mesmo e-mail/empresa, evitando
+    // que a tela acumule múltiplos convites concorrentes.
+    const normalizedEmail = String(email).trim().toLowerCase();
+    const previous = await base44.asServiceRole.entities.UserInvitation.filter({ email: normalizedEmail, status: 'pending' }, '-created_date', 50);
+    await Promise.all((previous || []).filter((row) => Array.isArray(row.client_ids) && row.client_ids.includes(client_id)).map((row) =>
+      base44.asServiceRole.entities.UserInvitation.update(row.id, { status: 'revoked' })
+    ));
     const invitation = await base44.asServiceRole.entities.UserInvitation.create({
-      email: String(email).trim().toLowerCase(),
+      email: normalizedEmail,
       role: 'user',
       account_role: 'operator',
       client_ids: [client_id],
