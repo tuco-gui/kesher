@@ -181,6 +181,7 @@ export default function Settings() {
       <h1 className="text-2xl font-bold tracking-tight mb-1">Configurações</h1>
       <p className="text-muted-foreground mb-6">Integrações e preferências técnicas do sistema</p>
 
+      <div className="mb-3"><h2 className="text-lg font-semibold">Integrações do sistema</h2><p className="text-sm text-muted-foreground">Credenciais e conexões usadas pelas automações.</p></div>
       <div className="grid gap-6 max-w-2xl mb-8">
         <Card className="p-6">
           <div className="flex items-center gap-3 mb-4">
