@@ -99,8 +99,9 @@ export default function ChannelsTab({ clientId }) {
         if (!loc) { toast({ title: 'Selecione um location', variant: 'destructive' }); return; }
         config.zernio_account_id = loc.account_id;
         config.google_location_id = loc.location_id;
+        config.zernio_integration_id = selectedIntegrationId;
       }
-      await base44.entities.Channel.create({
+      const createdChannel = await base44.entities.Channel.create({
         client_id: clientId,
         channel_type: channelType,
         channel_name: channelName || typeLabel(channelType),
@@ -108,7 +109,21 @@ export default function ChannelsTab({ clientId }) {
         config,
         connected_at: new Date().toISOString().split('T')[0],
       });
-      toast({ title: 'Canal conectado', description: 'Canal conectado com sucesso.' });
+
+      let syncMessage = 'Canal conectado e avaliações sincronizadas.';
+      try {
+        const sync = await base44.functions.invoke('syncGoogleReviews', {
+          channel_id: createdChannel.id,
+          client_id: clientId,
+          integration_id: selectedIntegrationId,
+        });
+        const result = sync.data || {};
+        syncMessage = `Canal conectado. ${result.fetched || 0} avaliações encontradas e ${result.created || 0} novas importadas.`;
+      } catch (syncError) {
+        console.error('Review sync error:', syncError);
+        syncMessage = 'Canal conectado, mas a importação das avaliações falhou. Abra o canal e tente sincronizar novamente.';
+      }
+      toast({ title: 'Canal conectado', description: syncMessage });
       setDialogOpen(false);
       setChannelName('');
       load();
