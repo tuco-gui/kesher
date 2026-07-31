@@ -19,7 +19,9 @@ export default function Settings() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [testingSupabase, setTestingSupabase] = useState(false);
+  const [inventoryingSupabase, setInventoryingSupabase] = useState(false);
   const [supabaseResult, setSupabaseResult] = useState(null);
+  const [supabaseInventory, setSupabaseInventory] = useState(null);
 
   useEffect(() => {
     (async () => {
@@ -51,6 +53,25 @@ export default function Settings() {
       });
     } finally {
       setTestingSupabase(false);
+    }
+  };
+
+  const handleInventorySupabase = async () => {
+    setInventoryingSupabase(true);
+    setSupabaseInventory(null);
+    try {
+      const response = await base44.functions.invoke('supabaseInventory');
+      setSupabaseInventory(response.data);
+    } catch (error) {
+      const details = error?.response?.data || error?.data || {};
+      setSupabaseInventory({
+        success: false,
+        ...details,
+        error: details.message || details.error || error.message,
+        http_status: error?.response?.status,
+      });
+    } finally {
+      setInventoryingSupabase(false);
     }
   };
 
@@ -104,6 +125,7 @@ export default function Settings() {
         <div className="flex flex-wrap gap-3 items-center">
           <Button onClick={handleSave} disabled={saving || loading} className="w-fit"><Save className="w-4 h-4 mr-2" /> {saving ? 'Salvando...' : 'Salvar Configurações'}</Button>
           <Button variant="outline" onClick={handleTestSupabase} disabled={testingSupabase || loading} className="w-fit"><Database className="w-4 h-4 mr-2" /> {testingSupabase ? 'Testando Supabase...' : 'Testar Supabase'}</Button>
+          <Button variant="outline" onClick={handleInventorySupabase} disabled={inventoryingSupabase || loading} className="w-fit"><Database className="w-4 h-4 mr-2" /> {inventoryingSupabase ? 'Lendo estrutura...' : 'Ler estrutura do Supabase'}</Button>
         </div>
         {supabaseResult && (
           <div className={`p-3 rounded-lg text-sm ${supabaseResult.success ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-red-50 text-red-700 border border-red-200'}`}>
@@ -112,6 +134,13 @@ export default function Settings() {
             {supabaseResult.http_status ? ` (Função HTTP ${supabaseResult.http_status})` : ''}
             {supabaseResult.code ? ` [${supabaseResult.code}]` : ''}
             {Array.isArray(supabaseResult.missing) && supabaseResult.missing.length > 0 ? ` Secrets ausentes: ${supabaseResult.missing.join(', ')}` : ''}
+          </div>
+        )}
+        {supabaseInventory && (
+          <div className={`p-3 rounded-lg text-sm mt-3 ${supabaseInventory.success ? 'bg-slate-50 text-slate-700 border border-slate-200' : 'bg-red-50 text-red-700 border border-red-200'}`}>
+            {supabaseInventory.success ? '✅ ' : '❌ '}{supabaseInventory.message || supabaseInventory.error}
+            {supabaseInventory.table_count !== undefined ? ` Tabelas expostas: ${supabaseInventory.table_count}.` : ''}
+            {supabaseInventory.tables?.length ? ` ${supabaseInventory.tables.join(', ')}` : ''}
           </div>
         )}
       </div>
