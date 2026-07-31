@@ -67,7 +67,7 @@ export default function ChannelDetail() {
 
   const generateResponse = async (review) => {
     try {
-      const result = await base44.functions.invoke('generateReviewResponse', {
+      const result = await base44.functions.invoke('generateReviewDraft', {
         client_id: id,
         channel_id: channelId,
         google_review_id: review.google_review_id,
@@ -76,8 +76,10 @@ export default function ChannelDetail() {
         comment: review.comment,
       });
       if (result.data?.success) {
+        setReviews(current => current.map(item => item.id === review.id
+          ? { ...item, generated_response: result.data.response, response_status: 'generated', base44_review_id: result.data.review_id }
+          : item));
         alert('Resposta gerada. Revise o texto antes de publicar.\\n\\n' + result.data.response);
-        await refreshReport();
       } else alert(result.data?.error || 'Não foi possível gerar a resposta.');
     } catch (e) { alert(e?.response?.data?.error || e?.data?.error || e.message || 'Falha ao gerar resposta.'); }
   };
