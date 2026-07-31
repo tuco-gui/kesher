@@ -53,10 +53,17 @@ export default function Reports() {
   useEffect(() => {
     if (!channelFilter) { setReviews([]); return; }
     (async () => {
-      try { setReviews(await base44.entities.Review.filter({ channel_id: channelFilter }, '-created_date', 500)); }
-      catch (e) { console.error(e); }
+      try {
+        const result = await base44.functions.invoke('getChannelReport', {
+          client_id: clientFilter,
+          channel_id: channelFilter,
+          from_date: fromDate || null,
+          to_date: toDate || null,
+        });
+        setReviews(result.data?.reviews || []);
+      } catch (e) { console.error(e); setReviews([]); }
     })();
-  }, [channelFilter]);
+  }, [channelFilter, clientFilter, fromDate, toDate]);
 
   const inRange = (d) => {
     if (!d || (!fromDate && !toDate)) return true;
@@ -66,7 +73,7 @@ export default function Reports() {
     return true;
   };
 
-  const filtered = reviews.filter(r => inRange(r.review_date || r.created_date));
+  const filtered = reviews.filter(r => inRange(r.reviewed_at || r.review_date || r.created_date));
   const total = filtered.length;
   const avg = total ? (filtered.reduce((s, r) => s + (r.rating || 0), 0) / total).toFixed(1) : '0.0';
   const responded = filtered.filter(r => ['respondida', 'posted', 'generated'].includes(r.response_status)).length;
@@ -110,7 +117,7 @@ export default function Reports() {
         <>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-6">
             <StatCard icon={Star} label="Total" value={total} accentClass="bg-primary" />
-            <StatCard icon={TrendingUp} label="Média" value={avg} accentClass="bg-blue-600" />
+            <StatCard icon={TrendingUp} label="Média" value={avg} accentClass="bg-primary" />
             <StatCard icon={CheckCircle} label="Respondidas" value={responded} accentClass="bg-emerald-600" />
             <StatCard icon={Clock} label="Pendentes" value={pending} accentClass="bg-amber-500" />
           </div>
