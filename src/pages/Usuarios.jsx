@@ -48,8 +48,11 @@ export default function Usuarios() {
     if (!email.trim() || !selectedClients.length) { toast({ title:'Selecione uma empresa', description:'O convite precisa estar vinculado a pelo menos uma empresa.', variant:'destructive' }); return; }
     setBusy(true);
     try {
-      await base44.users.inviteUser(email.trim(), 'user');
-      await base44.entities.UserInvitation.create({ email: email.trim(), role:'user', account_role:accountRole, client_ids:selectedClients, permissions:accountRole === 'company_admin' ? {view:true,edit:true,manage_channels:true,manage_automations:true} : {view:true}, status:'pending', invited_by_id:currentUser?.id || '' });
+      const normalizedEmail = email.trim().toLowerCase();
+      await base44.users.inviteUser(normalizedEmail, 'user');
+      const previous = await base44.entities.UserInvitation.filter({ email: normalizedEmail, status: 'pending' }, '-created_date', 50);
+      await Promise.all((previous || []).filter(inv => (inv.client_ids || []).some(id => selectedClients.includes(id))).map(inv => base44.entities.UserInvitation.update(inv.id, { status: 'revoked' })));
+      await base44.entities.UserInvitation.create({ email: normalizedEmail, role:'user', account_role:accountRole, client_ids:selectedClients, permissions:accountRole === 'company_admin' ? {view:true,edit:true,manage_channels:true,manage_automations:true} : {view:true}, status:'pending', invited_by_id:currentUser?.id || '' });
       toast({ title:'Convite enviado', description:'O convite foi criado; verifique também o spam do destinatário.' });
       setInviteOpen(false); setEmail(''); setSelectedClients([]); setAccountRole('operator'); load();
     } catch (e) { toast({ title:'Falha no convite', description:e.response?.data?.error || e.message, variant:'destructive' }); }
