@@ -14,9 +14,12 @@ import Usuarios from '@/pages/Usuarios';
 import Settings from '@/pages/Settings';
 import ClientDetail from '@/pages/ClientDetail';
 import ChannelDetail from '@/pages/ChannelDetail';
+import Login from '@/pages/Login';
+import Register from '@/pages/Register';
+import PublicHome from '@/pages/PublicHome';
 
 const AuthenticatedApp = () => {
-  const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin } = useAuth();
+  const { isLoadingAuth, isLoadingPublicSettings, authError, isAuthenticated } = useAuth();
 
   if (isLoadingPublicSettings || isLoadingAuth) {
     return (
@@ -26,13 +29,15 @@ const AuthenticatedApp = () => {
     );
   }
 
-  if (authError) {
-    if (authError.type === 'user_not_registered') {
-      return <UserNotRegisteredError />;
-    } else if (authError.type === 'auth_required') {
-      navigateToLogin();
-      return null;
-    }
+  if (!isAuthenticated) {
+    if (authError?.type === 'user_not_registered') return <UserNotRegisteredError />;
+    return (
+      <Routes>
+        <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
+        <Route path="*" element={<PublicHome />} />
+      </Routes>
+    );
   }
 
   return (
