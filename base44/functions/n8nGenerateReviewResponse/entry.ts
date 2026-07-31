@@ -59,11 +59,14 @@ export default async function(req: Request) {
         String(item?.config?.google_location_id || '') === String(business.google_location_id || '')
       );
     const resolvedChannelId = resolvedChannel?.id || channel_id || '';
-    const automationCandidates = business.client_id
+    let automationCandidates = business.client_id
       ? await base44.asServiceRole.entities.Automation.filter({ client_id: business.client_id })
       : resolvedChannelId
         ? await base44.asServiceRole.entities.Automation.filter({ channel_id: resolvedChannelId })
         : [];
+    if (!automationCandidates?.length) {
+      automationCandidates = await base44.asServiceRole.entities.Automation.list();
+    }
     const activeAutomation = (automationCandidates || []).find((item) =>
       item?.status === 'ativa' && item.automation_type === 'auto_reply_review' &&
       (!resolvedChannelId || item.channel_id === resolvedChannelId)
