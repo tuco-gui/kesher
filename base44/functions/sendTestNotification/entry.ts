@@ -25,6 +25,12 @@ export default async function(req) {
     }
 
     const apiUrl = (business.evolution_api_url || '').replace(/\/+$/, '');
+    let parsedUrl;
+    try { parsedUrl = new URL(apiUrl); } catch { parsedUrl = null; }
+    const allowedHosts = new Set(['evo.figueiramarketing.com.br', 'evolution.figueiramarketing.com.br']);
+    if (!parsedUrl || parsedUrl.protocol !== 'https:' || !allowedHosts.has(parsedUrl.hostname.toLowerCase())) {
+      return Response.json({ error: 'URL da Evolution não autorizada' }, { status: 400 });
+    }
     const instance = business.evolution_instance_name;
     if (!apiUrl || !instance) {
       return Response.json({
