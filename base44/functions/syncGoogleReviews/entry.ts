@@ -98,22 +98,23 @@ async function loadReviewflowContext(baseUrl: string, serviceKey: string, client
 async function syncOneReviewToReviewflow(baseUrl: string, serviceKey: string, context: any, item: any) {
   const externalId = item.id || item.reviewId;
   const rating = Number(item.rating || 0);
-  const created = item.created || item.created_at || item.createTime || null;
-  const hasReply = Boolean(item.hasReply || item.reply?.text);
+  const created = item.createTime || item.created || item.created_at || null;
+  const reply = item.reviewReply || item.reply || null;
+  const hasReply = Boolean(reply?.comment || reply?.text);
   const payload = {
     organization_id: context.organization_id,
     client_id: context.client_id,
     channel_id: context.channel_id,
     external_review_id: externalId,
     rating,
-    reviewer_name: item.reviewer?.name || item.reviewer_name || null,
-    comment: item.text || item.comment || null,
+    reviewer_name: item.reviewer?.displayName || item.reviewer?.name || item.reviewer_name || null,
+    comment: item.comment || item.text || null,
     sentiment: rating >= 4 ? 'positive' : rating === 3 ? 'neutral' : 'negative',
     response_status: hasReply ? 'posted' : 'pending',
     response_mode: hasReply ? 'existing' : 'pending',
-    response_text: item.reply?.text || null,
+    response_text: reply?.comment || reply?.text || null,
     reviewed_at: created,
-    published_at: item.reply?.created || null,
+    published_at: reply?.updateTime || reply?.created || null,
     source_payload: item,
     updated_at: new Date().toISOString(),
   };
@@ -163,16 +164,16 @@ function getReviewStatus(review) {
 
 function normalizeReview(item, channel, client) {
   const reviewId = item.id || item.reviewId;
-  const created = item.created || item.created_at || item.createTime || null;
+  const created = item.createTime || item.created || item.created_at || null;
   return {
     client_id: channel.client_id,
     channel_id: channel.id,
     client_name: client?.name || '',
     google_review_id: reviewId,
     rating: Number(item.rating || 0),
-    reviewer_name: item.reviewer?.name || item.reviewer_name || '',
-    comment: item.text || item.comment || '',
-    generated_response: item.reply?.text || '',
+    reviewer_name: item.reviewer?.displayName || item.reviewer?.name || item.reviewer_name || '',
+    comment: item.comment || item.text || '',
+    generated_response: item.reviewReply?.comment || item.reply?.text || '',
     response_status: getReviewStatus(item),
     auto_responded: false,
     needs_manual_review: false,
@@ -240,18 +241,16 @@ export default async function(req) {
     const allReviews = [];
     let cursor = '';
     let pages = 0;
+    let reportedTotal = null;
 
     do {
       const params = new URLSearchParams({
-        accountId,
-        platform: 'googlebusiness',
-        limit: '50',
-        sortBy: 'date',
-        sortOrder: 'desc',
+        locationId,
+        pageSize: '50',
       });
-      if (cursor) params.set('cursor', cursor);
+      if (cursor) params.set('pageToken', cursor);
 
-      const response = await fetch(`${API_BASE}/v1/inbox/reviews?${params.toString()}`, { headers });
+      const response = await fetch(`${API_BASE}/v1/accounts/${encodeURIComponent(accountId)}/gmb-reviews?${params.toString()}`, { headers });
       const raw = await response.text();
       let data;
       try { data = raw ? JSON.parse(raw) : {}; } catch { data = {}; }
@@ -263,13 +262,11 @@ export default async function(req) {
         }, { status: response.status });
       }
 
-      const pageReviews = Array.isArray(data.data) ? data.data : [];
-      allReviews.push(...pageReviews.filter((item) => {
-        const itemLocation = item.locationId || item.location_id;
-        return item.platform === 'googlebusiness' && String(itemLocation) === String(locationId);
-      }));
+      const pageReviews = Array.isArray(data.reviews) ? data.reviews : [];
+      allReviews.push(...pageReviews);
+      if (Number.isFinite(Number(data.totalReviewCount))) reportedTotal = Number(data.totalReviewCount);
 
-      cursor = data.pagination?.hasMore ? (data.pagination.nextCursor || '') : '';
+      cursor = data.nextPageToken || '';
       pages += 1;
     } while (cursor && pages < 50);
 
@@ -322,6 +319,7 @@ export default async function(req) {
       created,
       updated,
       pages,
+      reported_total: reportedTotal,
       reviewflow_sync: reviewflowSync,
     });
   } catch (error) {
