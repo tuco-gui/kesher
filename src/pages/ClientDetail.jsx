@@ -31,13 +31,12 @@ export default function ClientDetail() {
   useEffect(() => {
     (async () => {
       try {
-        const c = await base44.entities.Client.get(id);
-        const hasCompany = Array.isArray(user?.company_ids) && user.company_ids.includes(id);
-        const isCompanyAdmin = user?.account_role === 'company_admin' && hasCompany;
-        const canAccess = isAgencyAdmin || isCompanyAdmin || String(c.owner_email || '').toLowerCase() === String(user?.email || '').toLowerCase() || c.assigned_user_id === user?.id || hasCompany;
-        if (!canAccess) { navigate('/clients'); return; }
+        const response = await base44.functions.invoke('getAccessibleWorkspace');
+        const workspace = response.data || {};
+        const c = (workspace.clients || []).find((item) => item.id === id);
+        if (!c) { navigate('/clients'); return; }
         setClient(c);
-        setChannels(await base44.entities.Channel.filter({ client_id: id }));
+        setChannels((workspace.channels || []).filter((channel) => channel.client_id === id));
       } catch (e) { console.error(e); }
       setLoading(false);
     })();
