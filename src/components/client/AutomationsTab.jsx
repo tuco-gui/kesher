@@ -48,7 +48,8 @@ export default function AutomationsTab({ clientId, channels = [] }) {
   const load = async () => {
     setLoading(true);
     try {
-      setAutomations(await base44.entities.Automation.filter({ client_id: clientId }));
+      const workspace = await base44.functions.invoke('getAccessibleWorkspace');
+      setAutomations((workspace.data?.automations || []).filter(a => a.client_id === clientId));
     } catch (e) { console.error(e); }
     setLoading(false);
   };
@@ -101,9 +102,9 @@ export default function AutomationsTab({ clientId, channels = [] }) {
     }
     try {
       if (editTarget) {
-        await base44.entities.Automation.update(editTarget.id, { name, channel_id: channelId, config });
+        await base44.functions.invoke('manageClientResource', { action: 'update', resource: 'automation', client_id: clientId, id: editTarget.id, data: { name, channel_id: channelId, config } });
       } else {
-        await base44.entities.Automation.create({ client_id: clientId, channel_id: channelId, automation_type: autoType, name: name || autoTypes[autoType].label, config, status: 'ativa' });
+        await base44.functions.invoke('manageClientResource', { action: 'create', resource: 'automation', client_id: clientId, data: { channel_id: channelId, automation_type: autoType, name: name || autoTypes[autoType].label, config, status: 'ativa' } });
       }
       toast({ title: 'Automação salva' });
       setDialogOpen(false);
@@ -112,7 +113,7 @@ export default function AutomationsTab({ clientId, channels = [] }) {
   };
 
   const handleDelete = async (a) => {
-    try { await base44.entities.Automation.delete(a.id); toast({ title: 'Automação excluída' }); load(); }
+    try { await base44.functions.invoke('manageClientResource', { action: 'delete', resource: 'automation', client_id: clientId, id: a.id }); toast({ title: 'Automação excluída' }); load(); }
     catch (e) { toast({ title: 'Erro', description: e.message, variant: 'destructive' }); }
   };
 
