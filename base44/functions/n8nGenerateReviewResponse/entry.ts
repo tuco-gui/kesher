@@ -78,10 +78,6 @@ export default async function(req: Request) {
     if (current?.response_status === 'posted') {
       return Response.json({ success: false, skipped: true, reason: 'already_posted', message: 'Esta avaliação já possui resposta publicada', review_id: current.id }, { status: 200 });
     }
-    if ((replyConfig.mode || 'manual') !== 'manual') {
-      return Response.json({ error: 'O módulo de IA ainda não está conectado ao fluxo automático do n8n. Para usar os templates, selecione Templates Manuais.' }, { status: 409 });
-    }
-
     if (current?.generated_response && current.response_status === 'generated') {
       return Response.json({
         success: true,
@@ -135,6 +131,10 @@ export default async function(req: Request) {
         ? await base44.asServiceRole.entities.Review.update(current.id, payload)
         : await base44.asServiceRole.entities.Review.create(payload);
       return Response.json({ success: true, reused: false, mode: 'ia', response: responseText, sentiment: intRating <= 3 ? 'negative' : 'positive', review_id: review.id });
+    }
+
+    if ((replyConfig.mode || 'manual') !== 'manual') {
+      return Response.json({ error: 'Modo de resposta não suportado: ' + String(replyConfig.mode) }, { status: 409 });
     }
 
     const templates = intRating <= 3 ? (replyConfig.negative_templates || []) : (replyConfig.positive_templates || []);
