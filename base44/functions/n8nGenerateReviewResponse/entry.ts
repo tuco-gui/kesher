@@ -52,6 +52,20 @@ export default async function(req: Request) {
       return Response.json({ error: 'Automação pausada para este negócio' }, { status: 409 });
     }
 
+    const automationCandidates = business.client_id
+      ? await base44.asServiceRole.entities.Automation.filter({ client_id: business.client_id })
+      : channel_id
+        ? await base44.asServiceRole.entities.Automation.filter({ channel_id })
+        : [];
+    const activeAutomation = (automationCandidates || []).find((item) =>
+      item?.status === 'ativa' && item.automation_type === 'auto_reply_review' &&
+      (!channel_id || item.channel_id === channel_id)
+    ) || (automationCandidates || []).find((item) => item?.status === 'ativa' && item.automation_type === 'auto_reply_review');
+    const replyConfig = activeAutomation?.config || {};
+    if ((replyConfig.mode || 'manual') !== 'manual') {
+      return Response.json({ error: 'O módulo de IA ainda não está conectado ao fluxo automático do n8n. Selecione Templates Manuais.' }, { status: 409 });
+    }
+
     const existing = await base44.asServiceRole.entities.Review.filter({ google_review_id });
     const current = existing[0];
     if (current?.response_status === 'posted') {
@@ -67,13 +81,13 @@ export default async function(req: Request) {
       });
     }
 
-    const templates = intRating <= 3 ? (business.negative_templates || []) : (business.positive_templates || []);
+    const templates = intRating <= 3 ? (replyConfig.negative_templates || []) : (replyConfig.positive_templates || []);
+    const indexField = intRating <= 3 ? 'last_used_negative_index' : 'last_used_positive_index';
     if (!templates.length) {
-      return Response.json({ error: 'Nenhuma mensagem configurada para esta faixa de avaliação' }, { status: 409 });
+      return Response.json({ error: 'Nenhum template manual configurado para esta faixa de avaliação' }, { status: 409 });
     }
 
-    const indexField = intRating <= 3 ? 'last_used_negative_index' : 'last_used_positive_index';
-    const currentIndex = Number(business[indexField] || 0) % templates.length;
+    const currentIndex = Number(replyConfig[indexField] || 0) % templates.length;
     const responseText = replaceTokens(String(templates[currentIndex]), {
       reviewer_name: String(reviewer_name || 'cliente'),
       business_name: String(business.name || ''),
@@ -81,7 +95,11 @@ export default async function(req: Request) {
     });
 
     const nextIndex = (currentIndex + 1) % templates.length;
-    await base44.asServiceRole.entities.BusinessProfile.update(business.id, { [indexField]: nextIndex });
+    if (activeAutomation?.id) {
+      await base44.asServiceRole.entities.Automation.update(activeAutomation.id, {
+        config: { ...replyConfig, [indexField]: nextIndex },
+      });
+    }
 
     const payload = {
       client_id: current?.client_id || business.id,
@@ -93,7 +111,7 @@ export default async function(req: Request) {
       comment: comment || '',
       generated_response: responseText,
       response_status: 'generated',
-      response_tone_used: business.response_tone || 'profissional',
+      response_tone_used: replyConfig.response_tone || business.response_tone || 'profissional',
       auto_responded: false,
       needs_manual_review: false,
       user_notified: false,
