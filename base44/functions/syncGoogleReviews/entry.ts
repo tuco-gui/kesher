@@ -331,7 +331,7 @@ export default async function(req) {
         zernio_integration_id: integration.id,
         last_reviews_sync_at: new Date().toISOString(),
         last_reviews_sync_count: allReviews.length,
-        last_reviews_sync_error: null,
+        last_reviews_sync_error: reviewflowSync.failed > 0 ? reviewflowSync.error : null,
       },
     });
 
@@ -344,6 +344,9 @@ export default async function(req) {
       pages,
       reported_total: reportedTotal,
       reviewflow_sync: reviewflowSync,
+      warning: reviewflowSync.failed > 0
+        ? 'A Zernio foi lida, mas uma ou mais avaliações não foram gravadas no Supabase.'
+        : null,
     });
   } catch (error) {
     return Response.json({
