@@ -1,6 +1,39 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
+import { secrets } from 'base44:runtime';
 
 const API_BASE = 'https://zernio.com/api';
+
+function getSecret(name: string): string {
+  try {
+    const value = secrets.get(name);
+    return typeof value === 'string' ? value.trim() : '';
+  } catch {
+    return '';
+  }
+}
+
+function normalizeUrl(value: string): string {
+  if (!value) return '';
+  const withProtocol = /^https?:\\/\\//i.test(value) ? value : 'https://' + value;
+  return withProtocol.replace(/\\/+$/, '');
+}
+
+async function supabaseRequest(baseUrl: string, serviceKey: string, path: string, options: RequestInit = {}) {
+  const headers = new Headers(options.headers || {});
+  headers.set('apikey', serviceKey);
+  headers.set('Authorization', 'Bearer ' + serviceKey);
+  headers.set('Accept-Profile', 'reviewflow');
+  if (options.method && options.method !== 'GET') headers.set('Content-Profile', 'reviewflow');
+  const response = await fetch(baseUrl + '/rest/v1/' + path, { ...options, headers });
+  const raw = await response.text();
+  let data: any = null;
+  try { data = raw ? JSON.parse(raw) : null; } catch { data = null; }
+  return { response, data, raw };
+}
+
+function filterParam(name: string, value: string): string {
+  return encodeURIComponent(name) + '=eq.' + encodeURIComponent(value);
+}
 
 function getReviewStatus(review) {
   return review.hasReply || review.reply?.text ? 'posted' : 'pending';
