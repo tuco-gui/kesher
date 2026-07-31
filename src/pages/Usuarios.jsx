@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { base44 } from '@/api/base44Client';
+import { base44, sendBase44Invite } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -49,7 +49,7 @@ export default function Usuarios() {
     setBusy(true);
     try {
       const normalizedEmail = email.trim().toLowerCase();
-      await base44.users.inviteUser(normalizedEmail, 'user');
+      await sendBase44Invite(normalizedEmail, 'user');
       const previous = await base44.entities.UserInvitation.filter({ email: normalizedEmail, status: 'pending' }, '-created_date', 50);
       await Promise.all((previous || []).filter(inv => (inv.client_ids || []).some(id => selectedClients.includes(id))).map(inv => base44.entities.UserInvitation.update(inv.id, { status: 'revoked' })));
       await base44.entities.UserInvitation.create({ email: normalizedEmail, role:'user', account_role:accountRole, client_ids:selectedClients, permissions:accountRole === 'company_admin' ? {view:true,edit:true,manage_channels:true,manage_automations:true} : {view:true}, status:'pending', invited_by_id:currentUser?.id || '' });
@@ -59,7 +59,7 @@ export default function Usuarios() {
     setBusy(false);
   };
 
-  const resend = async inv => { setBusy(true); try { await base44.users.inviteUser(String(inv.email).trim(), 'user'); await callManage({action:'resend_invitation', invitation_id:inv.id}); toast({title:'Convite reenviado',description:'O convite nativo foi enviado pelo Base44.'}); } catch(e) { toast({title:'Falha ao reenviar',description:e.response?.data?.error || e.message,variant:'destructive'}); } setBusy(false); };
+  const resend = async inv => { setBusy(true); try { await sendBase44Invite(String(inv.email).trim(), 'user'); await callManage({action:'resend_invitation', invitation_id:inv.id}); toast({title:'Convite reenviado',description:'O convite nativo foi enviado pelo Base44.'}); } catch(e) { toast({title:'Falha ao reenviar',description:e.response?.data?.error || e.message,variant:'destructive'}); } setBusy(false); };
   const cancelInvite = async inv => { if (!confirm('Cancelar este convite?')) return; try { await callManage({action:'cancel_invitation', invitation_id:inv.id}); toast({title:'Convite cancelado'}); load(); } catch(e) { toast({title:'Falha ao cancelar',description:e.message,variant:'destructive'}); } };
   const toggleInline = async (u, active) => { try { await callManage({ action:'update_profile', user_id:u.id, profile:{ account_role:u.account_role || 'operator', company_ids:u.company_ids || [], permissions:u.permissions || {}, phone:u.phone || '', job_title:u.job_title || '', avatar_url:u.avatar_url || '', active } }); setUsers(p=>p.map(x=>x.id===u.id?{...x,active}:x)); } catch(e) { toast({title:'Falha ao atualizar status',description:e.message,variant:'destructive'}); } };
   const handlePhoto = async file => { if (!file) return; setBusy(true); try { const result = await base44.integrations.Core.UploadFile({ file }); setProfile(p=>({...p, avatar_url:result.file_url})); toast({title:'Foto carregada'}); } catch(e) { toast({title:'Falha ao carregar foto',description:e.message,variant:'destructive'}); } setBusy(false); };
