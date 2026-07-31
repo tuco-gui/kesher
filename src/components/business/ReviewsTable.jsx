@@ -44,9 +44,13 @@ export default function ReviewsTable({ reviews, showClient = false, clientNameFn
               <td className="py-3 pr-4"><StarRating rating={r.rating} /></td>
               <td className="py-3 pr-4 text-sm text-muted-foreground max-w-xs truncate">{r.comment || 'Sem comentário'}</td>
               <td className="py-3 pr-4">
-                <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${statusConfig[r.response_status]?.className || ''}`}>
-                  {statusConfig[r.response_status]?.label || r.response_status}
-                </span>
+                {r.do_not_reply ? (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold bg-red-100 text-red-800 border border-red-300"><Ban className="w-3 h-3" /> Não responder</span>
+                ) : (
+                  <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${statusConfig[r.response_status]?.className || ''}`}>
+                    {statusConfig[r.response_status]?.label || r.response_status}
+                  </span>
+                )}
               </td>
               <td className="py-3 text-sm text-muted-foreground whitespace-nowrap">
                 {(r.reviewed_at || r.review_date || r.created_date) ? new Date(r.reviewed_at || r.review_date || r.created_date).toLocaleDateString('pt-BR') : '—'}
@@ -54,8 +58,9 @@ export default function ReviewsTable({ reviews, showClient = false, clientNameFn
               {(onGenerate || onPublish) && (
                 <td className="py-3 whitespace-nowrap">
                   <div className="flex gap-1">
-                    {onGenerate && !r.generated_response && r.response_status !== 'posted' && <Button size="sm" variant="outline" onClick={() => onGenerate(r)}><Sparkles className="w-3.5 h-3.5 mr-1" /> Gerar</Button>}
-                    {onPublish && r.generated_response && r.response_status !== 'posted' && <Button size="sm" onClick={() => onPublish(r)}><Send className="w-3.5 h-3.5 mr-1" /> Publicar</Button>}
+                    {!r.do_not_reply && onGenerate && !r.generated_response && r.response_status !== 'posted' && <Button size="sm" variant="outline" onClick={() => onGenerate(r)}><Sparkles className="w-3.5 h-3.5 mr-1" /> Gerar</Button>}
+                    {!r.do_not_reply && onPublish && r.generated_response && r.response_status !== 'posted' && <Button size="sm" onClick={() => onPublish(r)}><Send className="w-3.5 h-3.5 mr-1" /> Publicar</Button>}
+                    {!r.do_not_reply && onExclude && <Button size="sm" variant="ghost" className="text-red-700 hover:text-red-800" onClick={() => onExclude(r)} title="Bloquear automação"><Ban className="w-3.5 h-3.5" /></Button>}
                   </div>
                 </td>
               )}
