@@ -1,0 +1,100 @@
+import { useEffect, useState } from 'react';
+import { base44 } from '@/api/base44Client';
+import { useAuth } from '@/lib/AuthContext';
+import { Card } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Checkbox } from '@/components/ui/checkbox';
+import { UserPlus, UserRound, UserX } from 'lucide-react';
+import { useToast } from '@/components/ui/use-toast';
+
+const permissionLabels = [
+  ['view', 'Visualizar dados'],
+  ['edit', 'Editar configurações'],
+  ['delete_response', 'Excluir respostas'],
+  ['manage_channels', 'Gerenciar canais'],
+  ['manage_automations', 'Gerenciar automações'],
+];
+
+export default function CompanyUsersTab({ clientId }) {
+  const { user } = useAuth();
+  const { toast } = useToast();
+  const [data, setData] = useState({ users: [], invitations: [] });
+  const [loading, setLoading] = useState(true);
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [email, setEmail] = useState('');
+  const [permissions, setPermissions] = useState({ view: true });
+  const [saving, setSaving] = useState(false);
+
+  const load = async () => {
+    setLoading(true);
+    try {
+      const response = await base44.functions.invoke('listCompanyUsers', { client_id: clientId });
+      setData(response.data || { users: [], invitations: [] });
+    } catch (e) {
+      toast({ title: 'Acesso não autorizado', description: e.response?.data?.error || e.message, variant: 'destructive' });
+    }
+    setLoading(false);
+  };
+
+  useEffect(() => { load(); }, [clientId]);
+
+  const invite = async () => {
+    if (!email.trim()) return;
+    setSaving(true);
+    try {
+      await base44.users.inviteUser(email.trim(), 'user');
+      await base44.entities.UserInvitation.create({
+        email: email.trim(),
+        role: 'user',
+        account_role: 'operator',
+        client_ids: [clientId],
+        permissions,
+        status: 'pending',
+        invited_by_id: user?.id || '',
+      });
+      toast({ title: 'Convite enviado', description: 'O usuário terá acesso somente a esta empresa.' });
+      setEmail('');
+      setPermissions({ view: true });
+      setInviteOpen(false);
+      load();
+    } catch (e) {
+      toast({ title: 'Não foi possível convidar', description: e.response?.data?.error || e.message, variant: 'destructive' });
+    }
+    setSaving(false);
+  };
+
+  if (loading) return <div className="py-8 text-center text-muted-foreground">Carregando usuários da empresa...</div>;
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <div><h2 className="text-lg font-semibold">Usuários da empresa</h2><p className="text-sm text-muted-foreground">Administre quem pode acessar esta conta e quais ações pode realizar.</p></div>
+        <Button onClick={() => setInviteOpen(true)}><UserPlus className="w-4 h-4 mr-2" /> Convidar usuário</Button>
+      </div>
+      <Card className="p-5">
+        {data.users.length === 0 && data.invitations.length === 0 ? <p className="text-sm text-muted-foreground">Nenhum usuário vinculado ainda.</p> : (
+          <div className="divide-y">
+            {data.users.map(member => (
+              <div key={member.id} className="flex items-center justify-between py-3">
+                <div className="flex items-center gap-3"><div className="rounded-full bg-muted p-2"><UserRound className="w-4 h-4" /></div><div><p className="font-medium">{member.full_name || member.email || 'Usuário'}</p><p className="text-xs text-muted-foreground">{member.email}</p></div></div>
+                <div className="text-right"><p className="text-sm">{member.account_role === 'company_admin' ? 'Administrador da empresa' : 'Operador'}</p><p className={`text-xs ${member.active === false ? 'text-red-600' : 'text-emerald-600'}`}>{member.active === false ? 'Desativado' : 'Ativo'}</p></div>
+              </div>
+            ))}
+            {data.invitations.map(inv => <div key={inv.id} className="flex items-center justify-between py-3"><div><p className="font-medium">{inv.email}</p><p className="text-xs text-muted-foreground">Convite pendente · Operador</p></div><span className="text-xs rounded-full bg-amber-50 text-amber-700 px-2 py-1">Pendente</span></div>)}
+          </div>
+        )}
+      </Card>
+
+      {inviteOpen && <Card className="p-5 border-primary/30">
+        <h3 className="font-semibold mb-4">Convidar operador para esta empresa</h3>
+        <div className="space-y-4">
+          <div><Label>Email</Label><Input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="usuario@empresa.com" /></div>
+          <div><Label className="mb-2 block">Permissões</Label><div className="grid sm:grid-cols-2 gap-2">{permissionLabels.map(([key,label]) => <label key={key} className="flex items-center gap-2 text-sm"><Checkbox checked={!!permissions[key]} onCheckedChange={checked => setPermissions(p => ({ ...p, [key]: !!checked }))} />{label}</label>)}</div></div>
+          <div className="flex justify-end gap-2"><Button variant="outline" onClick={() => setInviteOpen(false)}>Cancelar</Button><Button disabled={!email.trim() || saving} onClick={invite}>{saving ? 'Enviando...' : 'Enviar convite'}</Button></div>
+        </div>
+      </Card>}
+    </div>
+  );
+}
