@@ -21,9 +21,11 @@ export default function Settings() {
   const [testingSupabase, setTestingSupabase] = useState(false);
   const [inventoryingSupabase, setInventoryingSupabase] = useState(false);
   const [readingReviewflow, setReadingReviewflow] = useState(false);
+  const [syncingReviewflow, setSyncingReviewflow] = useState(false);
   const [supabaseResult, setSupabaseResult] = useState(null);
   const [supabaseInventory, setSupabaseInventory] = useState(null);
   const [reviewflowResult, setReviewflowResult] = useState(null);
+  const [syncResult, setSyncResult] = useState(null);
 
   useEffect(() => {
     (async () => {
@@ -96,6 +98,25 @@ export default function Settings() {
     }
   };
 
+  const handleSyncReviewflow = async () => {
+    setSyncingReviewflow(true);
+    setSyncResult(null);
+    try {
+      const response = await base44.functions.invoke('syncInitialReviewflow');
+      setSyncResult(response.data);
+    } catch (error) {
+      const details = error?.response?.data || error?.data || {};
+      setSyncResult({
+        success: false,
+        ...details,
+        error: details.message || details.error || error.message,
+        http_status: error?.response?.status,
+      });
+    } finally {
+      setSyncingReviewflow(false);
+    }
+  };
+
   const handleSave = async () => {
     setSaving(true);
     try {
@@ -148,6 +169,7 @@ export default function Settings() {
           <Button variant="outline" onClick={handleTestSupabase} disabled={testingSupabase || loading} className="w-fit"><Database className="w-4 h-4 mr-2" /> {testingSupabase ? 'Testando Supabase...' : 'Testar Supabase'}</Button>
           <Button variant="outline" onClick={handleInventorySupabase} disabled={inventoryingSupabase || loading} className="w-fit"><Database className="w-4 h-4 mr-2" /> {inventoryingSupabase ? 'Lendo estrutura...' : 'Ler estrutura do Supabase'}</Button>
           <Button variant="outline" onClick={handleReadReviewflow} disabled={readingReviewflow || loading} className="w-fit"><Database className="w-4 h-4 mr-2" /> {readingReviewflow ? 'Lendo ReviewFlow...' : 'Ler dados do ReviewFlow'}</Button>
+          <Button variant="outline" onClick={handleSyncReviewflow} disabled={syncingReviewflow || loading} className="w-fit"><Database className="w-4 h-4 mr-2" /> {syncingReviewflow ? 'Sincronizando...' : 'Sincronizar organização e clientes'}</Button>
         </div>
         {supabaseResult && (
           <div className={`p-3 rounded-lg text-sm ${supabaseResult.success ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-red-50 text-red-700 border border-red-200'}`}>
@@ -175,6 +197,16 @@ export default function Settings() {
             {reviewflowResult.code ? ` [${reviewflowResult.code}]` : ''}
             {reviewflowResult.success ? (
               <pre className="mt-3 max-h-64 overflow-auto whitespace-pre-wrap rounded bg-white/70 p-2 text-xs">{JSON.stringify({ organizations: reviewflowResult.organizations || [], clients: reviewflowResult.clients || [] }, null, 2)}</pre>
+            ) : null}
+          </div>
+        )}
+        {syncResult && (
+          <div className={`p-3 rounded-lg text-sm mt-3 ${syncResult.success ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-red-50 text-red-700 border border-red-200'}`}>
+            {syncResult.success ? '✅ ' : '❌ '}{syncResult.message || syncResult.error}
+            {syncResult.http_status ? ` (Função HTTP ${syncResult.http_status})` : ''}
+            {syncResult.code ? ` [${syncResult.code}]` : ''}
+            {syncResult.success ? (
+              <pre className="mt-3 max-h-64 overflow-auto whitespace-pre-wrap rounded bg-white/70 p-2 text-xs">{JSON.stringify({ organization: syncResult.organization || null, owner: syncResult.owner || null, clients: syncResult.clients || [] }, null, 2)}</pre>
             ) : null}
           </div>
         )}
