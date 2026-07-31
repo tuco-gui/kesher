@@ -39,6 +39,27 @@ export default function ChannelDetail() {
     })();
   }, [id, channelId]);
 
+  const testZernio = async () => {
+    setSyncing(true);
+    try {
+      const result = await base44.functions.invoke('syncGoogleReviews', { channel_id: channelId, client_id: id, dry_run: true });
+      const data = result.data || {};
+      alert('Diagnóstico somente leitura da Zernia:\n\n'
+        + 'Total informado: ' + (data.reported_total ?? 'não informado') + '\n'
+        + 'Avaliações retornadas: ' + (data.fetched || 0) + '\n'
+        + 'IDs únicos: ' + (data.unique_ids || 0) + '\n'
+        + 'Duplicadas na resposta: ' + (data.duplicate_ids || 0) + '\n'
+        + 'Páginas consultadas: ' + (data.pages || 0) + '\n'
+        + 'Mais antiga: ' + (data.oldest_review ? new Date(data.oldest_review).toLocaleDateString('pt-BR') : 'não informado') + '\n'
+        + 'Mais recente: ' + (data.newest_review ? new Date(data.newest_review).toLocaleDateString('pt-BR') : 'não informado'));
+    } catch (e) {
+      console.error(e);
+      alert(e?.response?.data?.error || e?.data?.error || e.message || 'Falha no diagnóstico da Zernio.');
+    } finally {
+      setSyncing(false);
+    }
+  };
+
   const syncReviews = async () => {
     setSyncing(true);
     try {
@@ -86,10 +107,16 @@ export default function ChannelDetail() {
           <h1 className="text-2xl font-bold tracking-tight">{channel.channel_name}</h1>
           <p className="text-muted-foreground">{typeLabel(channel.channel_type)}{client ? ` · ${client.name}` : ''}</p>
         </div>
-        <Button variant="outline" onClick={syncReviews} disabled={syncing}>
-          <RefreshCw className={`w-4 h-4 mr-2 ${syncing ? 'animate-spin' : ''}`} />
-          {syncing ? 'Sincronizando...' : 'Sincronizar canal'}
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={testZernio} disabled={syncing}>
+            <RefreshCw className={`w-4 h-4 mr-2 ${syncing ? 'animate-spin' : ''}`} />
+            Testar Zernio
+          </Button>
+          <Button variant="outline" onClick={syncReviews} disabled={syncing}>
+            <RefreshCw className={`w-4 h-4 mr-2 ${syncing ? 'animate-spin' : ''}`} />
+            {syncing ? 'Sincronizando...' : 'Sincronizar canal'}
+          </Button>
+        </div>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4 mb-6">
