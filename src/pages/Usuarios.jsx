@@ -39,7 +39,11 @@ export default function Usuarios() {
       ]);
       const u = userResponse.data?.users || [];
       setUsers(u);
-      setPendingInvitations(invitations || []);
+      const registeredEmails = new Set(u.map(user => String(user.email || '').toLowerCase()));
+      const pending = (invitations || []).filter(inv => !registeredEmails.has(String(inv.email || '').toLowerCase()));
+      const accepted = (invitations || []).filter(inv => registeredEmails.has(String(inv.email || '').toLowerCase()));
+      for (const inv of accepted) await base44.entities.UserInvitation.update(inv.id, { status: 'accepted', accepted_user_id: u.find(user => String(user.email || '').toLowerCase() === String(inv.email || '').toLowerCase())?.id || '' });
+      setPendingInvitations(pending);
       setClients(c);
     } catch (e) { console.error(e); }
     setLoading(false);
