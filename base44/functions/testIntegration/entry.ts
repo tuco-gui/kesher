@@ -14,13 +14,15 @@ export default async function(req) {
     if (type === 'zernio') {
       if (!zernio_api_token) return Response.json({ success: false, error: 'Token não informado' }, { status: 400 });
       try {
-        const resp = await fetch('https://api.zernio.com.br/v1/accounts', {
+        const resp = await fetch('https://zernio.com/api/v1/accounts', {
           headers: { Authorization: `Bearer ${zernio_api_token}` },
         });
+        const detail = await resp.text();
         return Response.json({
           success: resp.ok,
           status: resp.status,
           message: resp.ok ? 'Conexão bem-sucedida! Token válido.' : `Falha na conexão: HTTP ${resp.status}`,
+          detail: resp.ok ? undefined : detail.substring(0, 300),
         });
       } catch (e) {
         return Response.json({ success: false, error: e.message });
