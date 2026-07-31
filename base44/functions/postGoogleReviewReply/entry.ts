@@ -81,7 +81,7 @@ export default async function(req: Request) {
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
     const body = await req.json();
-    const { review_id, comment, confirm_publish } = body;
+    const { review_id, comment, confirm_publish, edit_existing = false } = body;
     if (!review_id || !comment?.trim()) {
       return Response.json({ error: 'review_id e comment são obrigatórios' }, { status: 400 });
     }
@@ -92,7 +92,7 @@ export default async function(req: Request) {
     const review = await base44.asServiceRole.entities.Review.get(review_id);
     if (!review) return Response.json({ error: 'Avaliação não encontrada' }, { status: 404 });
     if (!review.channel_id) return Response.json({ error: 'Avaliação sem canal vinculado' }, { status: 400 });
-    if (review.response_status === 'posted') {
+    if (review.response_status === 'posted' && edit_existing !== true) {
       return Response.json({ error: 'Esta avaliação já possui uma resposta publicada.' }, { status: 409 });
     }
 
