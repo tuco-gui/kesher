@@ -13,6 +13,7 @@
         "trial",
         "client_member",
         "active",
+        "lifetime",
         "expired"
       ],
       "default": "trial"
