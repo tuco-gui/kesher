@@ -1,8 +1,20 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
+import { secrets } from 'base44:runtime';
+
+function automationAuthorized(req: Request): boolean {
+  try {
+    const expected = String(secrets.get('KESHER_N8N_AUTOMATION_KEY') || '').trim();
+    const supplied = String(req.headers.get('x-kesher-automation-key') || '').trim();
+    return Boolean(expected && supplied && expected === supplied);
+  } catch { return false; }
+}
 
 export default async function(req) {
   try {
     const base44 = createClientFromRequest(req);
+    const caller = await base44.auth.me().catch(() => null);
+    if (!caller && !automationAuthorized(req)) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    if (caller && caller.role !== 'admin' && !automationAuthorized(req)) return Response.json({ error: 'Apenas administradores podem consultar configurações' }, { status: 403 });
     const body = await req.json();
     const { business_id, zernio_account_id } = body;
 
