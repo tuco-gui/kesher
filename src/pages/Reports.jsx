@@ -35,8 +35,8 @@ export default function Reports() {
   useEffect(() => {
     (async () => {
       try {
-        const cls = await base44.entities.Client.list('-created_date', 200);
-        setClients(isAdmin ? cls : cls.filter(c => c.assigned_user_id === user?.id));
+        const response = await base44.functions.invoke('getAccessibleWorkspace');
+        setClients(response.data?.clients || []);
       } catch (e) { console.error(e); }
       setLoading(false);
     })();
@@ -45,8 +45,10 @@ export default function Reports() {
   useEffect(() => {
     if (!clientFilter) { setClientChannels([]); setReviews([]); setChannelFilter(''); return; }
     (async () => {
-      try { setClientChannels(await base44.entities.Channel.filter({ client_id: clientFilter })); }
-      catch (e) { console.error(e); }
+      try {
+        const response = await base44.functions.invoke('getAccessibleWorkspace');
+        setClientChannels((response.data?.channels || []).filter((channel) => channel.client_id === clientFilter));
+      } catch (e) { console.error(e); }
     })();
   }, [clientFilter]);
 
