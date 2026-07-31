@@ -104,11 +104,11 @@ export default async function(req: Request) {
           return Response.json({ error: 'Falha ao ler avaliações históricas no Supabase', detail: result.raw.substring(0, 300) }, { status: 502 });
         }
         reviews = Array.isArray(result.data) ? result.data : [];
-        source = 'supabase';
+        source = reviews.length > 0 ? 'supabase' : 'base44_fallback';
       }
     }
 
-    if (source === 'base44') {
+    if (source === 'base44' || source === 'base44_fallback') {
       reviews = await base44.asServiceRole.entities.Review.filter({ channel_id }, '-created_date', 5000);
     }
 
