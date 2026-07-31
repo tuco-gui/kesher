@@ -30,7 +30,7 @@ export default function Layout() {
           <img
             src="https://media.base44.com/images/public/6a6ab6f7098ed317e27840f1/81aac9708_LOGO_1-1_BRANCO.png"
             alt="KESHER"
-            className="w-10 h-10 object-contain"
+            className="w-12 h-12 object-contain"
           />
 
           <div>
