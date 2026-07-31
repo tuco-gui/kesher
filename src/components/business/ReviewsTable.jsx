@@ -1,6 +1,6 @@
 import StarRating from '@/components/business/StarRating';
 import { Button } from '@/components/ui/button';
-import { Sparkles, Send } from 'lucide-react';
+import { Sparkles, Send, Ban } from 'lucide-react';
 
 const statusConfig = {
   respondida: { label: "Respondida", className: "bg-emerald-50 text-emerald-700 border border-emerald-200" },
@@ -13,7 +13,7 @@ const statusConfig = {
   pending: { label: "Pendente", className: "bg-amber-50 text-amber-700 border border-amber-200" },
 };
 
-export default function ReviewsTable({ reviews, showClient = false, clientNameFn, onGenerate, onPublish }) {
+export default function ReviewsTable({ reviews, showClient = false, clientNameFn, onGenerate, onPublish, onExclude }) {
   if (!reviews.length) {
     return (
       <div className="py-16 text-center text-muted-foreground">
@@ -38,7 +38,7 @@ export default function ReviewsTable({ reviews, showClient = false, clientNameFn
         </thead>
         <tbody>
           {reviews.map((r) => (
-            <tr key={r.id} className="border-b last:border-0 hover:bg-muted/30">
+            <tr key={r.id} className={`border-b last:border-0 hover:bg-muted/30 ${r.do_not_reply ? 'bg-red-50/70' : ''}`}>
               {showClient && <td className="py-3 pr-4 text-sm font-medium">{clientNameFn ? clientNameFn(r.client_id) : (r.client_name || '—')}</td>}
               <td className="py-3 pr-4 text-sm font-medium">{r.reviewer_name || '—'}</td>
               <td className="py-3 pr-4"><StarRating rating={r.rating} /></td>
