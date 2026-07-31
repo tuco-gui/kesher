@@ -270,6 +270,22 @@ export default async function(req) {
       pages += 1;
     } while (cursor && pages < 50);
 
+    if (body.dry_run) {
+      const ids = allReviews.map(item => item.id || item.reviewId).filter(Boolean);
+      const dates = allReviews.map(item => item.createTime || item.created || item.created_at).filter(Boolean).sort();
+      return Response.json({
+        ok: true,
+        dry_run: true,
+        fetched: allReviews.length,
+        reported_total: reportedTotal,
+        pages,
+        unique_ids: new Set(ids).size,
+        duplicate_ids: ids.length - new Set(ids).size,
+        oldest_review: dates[0] || null,
+        newest_review: dates[dates.length - 1] || null,
+      });
+    }
+
     let created = 0;
     let updated = 0;
     for (const item of allReviews) {
