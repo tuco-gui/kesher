@@ -29,14 +29,14 @@ export default function Home() {
 
   const cards = [
     { label: 'Total de Clientes', value: stats.clients, icon: Users, accent: 'bg-primary' },
-    { label: 'Canais Conectados', value: stats.channels, icon: Radio, accent: 'bg-blue-600' },
+    { label: 'Canais Conectados', value: stats.channels, icon: Radio, accent: 'bg-primary' },
     { label: 'Total de Avaliações', value: stats.reviews, icon: Star, accent: 'bg-emerald-600' },
   ];
 
   return (
     <div>
-      <h1 className="text-3xl font-bold tracking-tight mb-1">ReviewFlow Pro</h1>
-      <p className="text-muted-foreground mb-8">Gerencie avaliações e respostas automáticas dos seus clientes</p>
+      <h1 className="text-3xl font-bold tracking-tight mb-1">Kesher</h1>
+      <p className="text-muted-foreground mb-8">Hub de automações sociais para seus clientes e canais</p>
 
       <div className="grid gap-4 sm:grid-cols-3 mb-8">
         {cards.map(c => (
