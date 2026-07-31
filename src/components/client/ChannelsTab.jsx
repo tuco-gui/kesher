@@ -40,7 +40,8 @@ export default function ChannelsTab({ clientId }) {
   const load = async () => {
     setLoading(true);
     try {
-      const chs = await base44.entities.Channel.filter({ client_id: clientId });
+      const workspace = await base44.functions.invoke('getAccessibleWorkspace');
+      const chs = (workspace.data?.channels || []).filter(ch => ch.client_id === clientId);
       setChannels(chs);
     } catch (e) { console.error(e); }
     setLoading(false);
@@ -56,7 +57,8 @@ export default function ChannelsTab({ clientId }) {
     setSelectedLocationId('');
     setDialogOpen(true);
     try {
-      const ints = await base44.entities.Integration.filter({ client_id: clientId, integration_type: 'zernio' });
+      const workspace = await base44.functions.invoke('getAccessibleWorkspace');
+      const ints = (workspace.data?.integrations || []).filter(i => i.client_id === clientId && i.integration_type === 'zernio');
       setZernioIntegrations(ints);
     } catch (e) { console.error(e); }
   };
@@ -101,14 +103,12 @@ export default function ChannelsTab({ clientId }) {
         config.google_location_id = loc.location_id;
         config.zernio_integration_id = selectedIntegrationId;
       }
-      const createdChannel = await base44.entities.Channel.create({
-        client_id: clientId,
-        channel_type: channelType,
-        channel_name: channelName || typeLabel(channelType),
-        status: 'ativo',
-        config,
-        connected_at: new Date().toISOString().split('T')[0],
+      const createdResponse = await base44.functions.invoke('manageClientResource', {
+        action: 'create', resource: 'channel', client_id: clientId,
+        data: { channel_type: channelType, channel_name: channelName || typeLabel(channelType), status: 'ativo', config, connected_at: new Date().toISOString().split('T')[0] },
       });
+      const createdChannel = createdResponse.data?.item;
+      if (!createdChannel?.id) throw new Error(createdResponse.data?.error || 'Não foi possível criar o canal');
 
       let syncMessage = 'Canal conectado e avaliações sincronizadas.';
       try {
@@ -134,12 +134,12 @@ export default function ChannelsTab({ clientId }) {
 
   const toggleStatus = async (ch) => {
     const newStatus = ch.status === 'ativo' ? 'pausado' : 'ativo';
-    await base44.entities.Channel.update(ch.id, { status: newStatus });
+    await base44.functions.invoke('manageClientResource', { action: 'update', resource: 'channel', client_id: clientId, id: ch.id, data: { status: newStatus } });
     load();
   };
 
   const handleDisconnect = async (ch) => {
-    await base44.entities.Channel.delete(ch.id);
+    await base44.functions.invoke('manageClientResource', { action: 'delete', resource: 'channel', client_id: clientId, id: ch.id });
     toast({ title: 'Canal desconectado', description: `${ch.channel_name} foi removido.` });
     load();
   };
