@@ -6,7 +6,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Checkbox } from '@/components/ui/checkbox';
-import { UserPlus, UserRound, UserX } from 'lucide-react';
+import { Switch } from '@/components/ui/switch';
+import { UserPlus, UserRound, RefreshCw, XCircle } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 
 const permissionLabels = [
@@ -40,6 +41,11 @@ export default function CompanyUsersTab({ clientId }) {
 
   useEffect(() => { load(); }, [clientId]);
 
+  const manage = async (payload) => base44.functions.invoke('manageCompanyMember', { client_id: clientId, ...payload });
+  const resend = async (inv) => { try { await manage({ action: 'resend_invitation', invitation_id: inv.id }); toast({ title: 'Convite reenviado' }); } catch (e) { toast({ title: 'Falha ao reenviar', description: e.response?.data?.error || e.message, variant: 'destructive' }); } };
+  const cancelInvite = async (inv) => { try { await manage({ action: 'cancel_invitation', invitation_id: inv.id }); toast({ title: 'Convite cancelado' }); load(); } catch (e) { toast({ title: 'Falha ao cancelar', description: e.message, variant: 'destructive' }); } };
+  const toggleActive = async (member, active) => { try { await manage({ action: 'update_member', user_id: member.id, active, permissions: member.permissions || {} }); setData(d => ({ ...d, users: d.users.map(u => u.id === member.id ? { ...u, active } : u) })); } catch (e) { toast({ title: 'Falha ao atualizar acesso', description: e.message, variant: 'destructive' }); } };
+
   const invite = async () => {
     if (!email.trim()) return;
     setSaving(true);
@@ -70,10 +76,10 @@ export default function CompanyUsersTab({ clientId }) {
             {data.users.map(member => (
               <div key={member.id} className="flex items-center justify-between py-3">
                 <div className="flex items-center gap-3"><div className="rounded-full bg-muted p-2"><UserRound className="w-4 h-4" /></div><div><p className="font-medium">{member.full_name || member.email || 'Usuário'}</p><p className="text-xs text-muted-foreground">{member.email}</p></div></div>
-                <div className="text-right"><p className="text-sm">{member.account_role === 'company_admin' ? 'Administrador da empresa' : 'Operador'}</p><p className={`text-xs ${member.active === false ? 'text-red-600' : 'text-emerald-600'}`}>{member.active === false ? 'Desativado' : 'Ativo'}</p></div>
+                <div className="flex items-center gap-3"><div className="text-right"><p className="text-sm">{member.account_role === 'company_admin' ? 'Administrador da empresa' : 'Operador'}</p><p className={`text-xs ${member.active === false ? 'text-red-600' : 'text-emerald-600'}`}>{member.active === false ? 'Desativado' : 'Ativo'}</p></div><Switch checked={member.active !== false} onCheckedChange={v => toggleActive(member, v)} /></div>
               </div>
             ))}
-            {data.invitations.map(inv => <div key={inv.id} className="flex items-center justify-between py-3"><div><p className="font-medium">{inv.email}</p><p className="text-xs text-muted-foreground">Convite pendente · Operador</p></div><span className="text-xs rounded-full bg-amber-50 text-amber-700 px-2 py-1">Pendente</span></div>)}
+            {data.invitations.map(inv => <div key={inv.id} className="flex items-center justify-between py-3"><div><p className="font-medium">{inv.email}</p><p className="text-xs text-muted-foreground">Convite pendente · Operador</p></div><div className="flex items-center gap-1"><Button variant="ghost" size="sm" onClick={() => resend(inv)}><RefreshCw className="w-4 h-4 mr-1" />Reenviar</Button><Button variant="ghost" size="sm" onClick={() => cancelInvite(inv)}><XCircle className="w-4 h-4 mr-1" />Cancelar</Button></div></div>)}
           </div>
         )}
       </Card>
