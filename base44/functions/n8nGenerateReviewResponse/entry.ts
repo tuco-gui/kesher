@@ -89,6 +89,51 @@ export default async function(req: Request) {
       });
     }
 
+    if (replyConfig.mode === 'ia') {
+      const aiResult = await base44.integrations.Core.InvokeLLM({
+        prompt: [
+          'Gere uma resposta curta, humana e profissional em português do Brasil para uma avaliação do Google Meu Negócio.',
+          'Não mencione inteligência artificial, automação ou que a resposta foi gerada por sistema.',
+          'Para notas 1, 2 ou 3, demonstre empatia, lamente a experiência e convide o cliente a entrar em contato.',
+          'Para notas 4 ou 5, agradeça de forma natural e convide o cliente a voltar.',
+          'Se não houver comentário, agradeça apenas pela avaliação e pela nota.',
+          'Negócio: ' + String(business.name || ''),
+          'Avaliador: ' + String(reviewer_name || 'cliente'),
+          'Nota: ' + String(intRating),
+          'Comentário: ' + String(comment || '(sem comentário)'),
+        ].join('\\n'),
+        response_json_schema: {
+          type: 'object',
+          properties: { response: { type: 'string' } },
+          required: ['response'],
+        },
+      });
+      const responseText = typeof aiResult === 'string'
+        ? aiResult
+        : String(aiResult?.response || aiResult?.text || aiResult?.content || '').trim();
+      if (!responseText) return Response.json({ error: 'A IA não retornou uma resposta válida' }, { status: 502 });
+
+      const payload = {
+        client_id: current?.client_id || business.id,
+        channel_id: resolvedChannelId || current?.channel_id || '',
+        client_name: business.name,
+        google_review_id,
+        rating: intRating,
+        reviewer_name: reviewer_name || '',
+        comment: comment || '',
+        generated_response: responseText,
+        response_status: 'generated',
+        response_tone_used: replyConfig.response_tone || 'amigavel',
+        auto_responded: false,
+        needs_manual_review: false,
+        user_notified: false,
+      };
+      const review = current
+        ? await base44.asServiceRole.entities.Review.update(current.id, payload)
+        : await base44.asServiceRole.entities.Review.create(payload);
+      return Response.json({ success: true, reused: false, mode: 'ia', response: responseText, sentiment: intRating <= 3 ? 'negative' : 'positive', review_id: review.id });
+    }
+
     const templates = intRating <= 3 ? (replyConfig.negative_templates || []) : (replyConfig.positive_templates || []);
     const indexField = intRating <= 3 ? 'last_used_negative_index' : 'last_used_positive_index';
     if (!templates.length) {
