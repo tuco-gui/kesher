@@ -35,7 +35,8 @@ function filterParam(name: string, value: string): string {
   return encodeURIComponent(name) + '=eq.' + encodeURIComponent(value);
 }
 
-async function loadReviewflowContext(baseUrl: string, serviceKey: string, clientId: string, channelId: string) {
+async function loadReviewflowContext(baseUrl: string, serviceKey: string, clientId: string, base44Channel: any) {
+  const channelId = base44Channel.id;
   const organization = await supabaseRequest(baseUrl, serviceKey, 'organizations?select=id&slug=eq.figueira-marketing&limit=1');
   const organizationId = organization.data?.[0]?.id;
   if (!organization.response.ok || !organizationId) return { error: 'organization_not_found' };
@@ -53,8 +54,39 @@ async function loadReviewflowContext(baseUrl: string, serviceKey: string, client
     serviceKey,
     'channels?select=id&' + filterParam('metadata->>base44_channel_id', channelId) + '&limit=1',
   );
-  const channelIdInReviewflow = channel.data?.[0]?.id;
-  if (!channel.response.ok || !channelIdInReviewflow) return { error: 'channel_not_found' };
+  let channelIdInReviewflow = channel.data?.[0]?.id;
+  if (!channel.response.ok) return { error: 'channel_lookup_failed' };
+
+  if (!channelIdInReviewflow) {
+    const config = base44Channel.config || {};
+    const createdChannel = await supabaseRequest(
+      baseUrl,
+      serviceKey,
+      'channels',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Prefer: 'return=representation' },
+        body: JSON.stringify({
+          organization_id: organizationId,
+          client_id: clientRecord.id,
+          platform: base44Channel.channel_type === 'google_business' ? 'google_business' : base44Channel.channel_type,
+          external_account_id: config.google_location_id || null,
+          display_name: base44Channel.channel_name || 'Canal',
+          status: base44Channel.status === 'ativo' ? 'connected' : 'pending',
+          metadata: {
+            source: 'base44',
+            base44_channel_id: channelId,
+            zernio_account_id: config.zernio_account_id || null,
+            google_location_id: config.google_location_id || null,
+          },
+        }),
+      },
+    );
+    if (!createdChannel.response.ok || !createdChannel.data?.[0]?.id) {
+      return { error: 'channel_create_failed' };
+    }
+    channelIdInReviewflow = createdChannel.data[0].id;
+  }
 
   return {
     organization_id: organizationId,
@@ -197,7 +229,7 @@ export default async function(req) {
     let reviewflowContext = null;
     let reviewflowSync = { status: 'not_configured', created: 0, updated: 0, failed: 0, error: null };
     if (supabaseUrl && supabaseServiceKey) {
-      reviewflowContext = await loadReviewflowContext(supabaseUrl, supabaseServiceKey, client_id, channel_id);
+      reviewflowContext = await loadReviewflowContext(supabaseUrl, supabaseServiceKey, client_id, channel);
       if (reviewflowContext.error) {
         reviewflowSync = { status: 'skipped', created: 0, updated: 0, failed: 0, error: reviewflowContext.error };
         reviewflowContext = null;
