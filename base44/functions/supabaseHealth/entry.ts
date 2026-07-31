@@ -19,7 +19,10 @@ export default async function(req: Request) {
       return Response.json({ error: 'Unauthorized' }, { status: 401 });
     }
 
-    const supabaseUrl = getSecret('SUPABASE_URL').replace(/\/+$/, '');
+    const rawSupabaseUrl = getSecret('SUPABASE_URL');
+    const supabaseUrl = rawSupabaseUrl
+      ? (/^https?:\/\//i.test(rawSupabaseUrl) ? rawSupabaseUrl : `https://${rawSupabaseUrl}`).replace(/\/+$/, '')
+      : '';
     const serviceKey = getSecret('SUPABASE_SERVICE_ROLE_KEY');
 
     if (!supabaseUrl || !serviceKey) {
