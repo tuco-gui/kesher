@@ -28,6 +28,8 @@ export default function Settings() {
   const [reviewflowResult, setReviewflowResult] = useState(null);
   const [syncResult, setSyncResult] = useState(null);
   const [configurationResult, setConfigurationResult] = useState(null);
+  const [integrityChecking, setIntegrityChecking] = useState(false);
+  const [integrityResult, setIntegrityResult] = useState(null);
 
   useEffect(() => {
     (async () => {
@@ -119,6 +121,25 @@ export default function Settings() {
     }
   };
 
+  const handleIntegrityCheck = async () => {
+    setIntegrityChecking(true);
+    setIntegrityResult(null);
+    try {
+      const response = await base44.functions.invoke('reviewflowIntegrity');
+      setIntegrityResult(response.data);
+    } catch (error) {
+      const details = error?.response?.data || error?.data || {};
+      setIntegrityResult({
+        success: false,
+        ...details,
+        error: details.message || details.error || error.message,
+        http_status: error?.response?.status,
+      });
+    } finally {
+      setIntegrityChecking(false);
+    }
+  };
+
   const handleSyncConfiguration = async () => {
     setSyncingConfiguration(true);
     setConfigurationResult(null);
@@ -191,6 +212,7 @@ export default function Settings() {
           <Button variant="outline" onClick={handleInventorySupabase} disabled={inventoryingSupabase || loading} className="w-fit"><Database className="w-4 h-4 mr-2" /> {inventoryingSupabase ? 'Lendo estrutura...' : 'Ler estrutura do Supabase'}</Button>
           <Button variant="outline" onClick={handleReadReviewflow} disabled={readingReviewflow || loading} className="w-fit"><Database className="w-4 h-4 mr-2" /> {readingReviewflow ? 'Lendo ReviewFlow...' : 'Ler dados do ReviewFlow'}</Button>
           <Button variant="outline" onClick={handleSyncReviewflow} disabled={syncingReviewflow || loading} className="w-fit"><Database className="w-4 h-4 mr-2" /> {syncingReviewflow ? 'Sincronizando...' : 'Sincronizar organização e clientes'}</Button>
+          <Button variant="outline" onClick={handleIntegrityCheck} disabled={integrityChecking || loading} className="w-fit"><Database className="w-4 h-4 mr-2" /> {integrityChecking ? 'Diagnosticando duplicados...' : 'Diagnosticar duplicados'}</Button>
         </div>
         {supabaseResult && (
           <div className={`p-3 rounded-lg text-sm ${supabaseResult.success ? 'bg-emerald-50 text-emerald-700 border border-emerald-200' : 'bg-red-50 text-red-700 border border-red-200'}`}>
@@ -228,6 +250,22 @@ export default function Settings() {
             {syncResult.code ? ` [${syncResult.code}]` : ''}
             {syncResult.success ? (
               <pre className="mt-3 max-h-64 overflow-auto whitespace-pre-wrap rounded bg-white/70 p-2 text-xs">{JSON.stringify({ organization: syncResult.organization || null, owner: syncResult.owner || null, clients: syncResult.clients || [] }, null, 2)}</pre>
+            ) : null}
+          </div>
+        )}
+        {integrityResult && (
+          <div className={`p-3 rounded-lg text-sm mt-3 ${integrityResult.success ? 'bg-slate-50 text-slate-700 border border-slate-200' : 'bg-red-50 text-red-700 border border-red-200'}`}>
+            {integrityResult.success ? '✅ ' : '❌ '}{integrityResult.message || integrityResult.error}
+            {integrityResult.http_status ? ` (Função HTTP ${integrityResult.http_status})` : ''}
+            {integrityResult.success ? (
+              <pre className="mt-3 max-h-96 overflow-auto whitespace-pre-wrap rounded bg-white/70 p-2 text-xs">{JSON.stringify({
+                total_review_rows: integrityResult.total_review_rows,
+                unique_review_keys: integrityResult.unique_review_keys,
+                duplicate_group_count: integrityResult.duplicate_group_count,
+                duplicate_row_count: integrityResult.duplicate_row_count,
+                unique_constraint: integrityResult.unique_constraint,
+                duplicates: integrityResult.duplicates,
+              }, null, 2)}</pre>
             ) : null}
           </div>
         )}
