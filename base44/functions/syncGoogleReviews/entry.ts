@@ -15,7 +15,7 @@ function getSecret(name: string): string {
 function normalizeUrl(value: string): string {
   if (!value) return '';
   const withProtocol = value.startsWith('http://') || value.startsWith('https://') ? value : 'https://' + value;
-  return withProtocol.replace(/\\/+$/, '');
+  return withProtocol.replace(/\/+$/, '');
 }
 
 async function supabaseRequest(baseUrl: string, serviceKey: string, path: string, options: RequestInit = {}) {
