@@ -12,14 +12,18 @@ const baseNavItems = [
 const adminNavItems = [
 { label: "Usuários", path: "/users", icon: UserCog },
 { label: "Configurações", path: "/settings", icon: Settings }];
+const companyNavItems = [
+{ label: "Usuários", path: "/company-users", icon: UserCog },
+{ label: "Configurações", path: "/settings", icon: Settings }];
 
 
 export default function Layout() {
   const location = useLocation();
   const [mobileOpen, setMobileOpen] = useState(false);
   const { user, logout } = useAuth();
-  const isAdmin = user?.role === 'admin';
-  const navItems = isAdmin ? [...baseNavItems, ...adminNavItems] : baseNavItems;
+  const isAdmin = user?.role === 'admin' && (!user.account_role || user.account_role === 'agency_owner');
+  const isCompanyUser = !isAdmin && Array.isArray(user?.company_ids) && user.company_ids.length > 0;
+  const navItems = isAdmin ? [...baseNavItems, ...adminNavItems] : isCompanyUser ? [...baseNavItems.map(item => item.label === 'Clientes' ? { ...item, label: 'Negócios' } : item), ...companyNavItems] : baseNavItems;
 
   const isActive = (path) => path === "/" ? location.pathname === "/" : location.pathname.startsWith(path);
 
@@ -56,7 +60,7 @@ export default function Layout() {
       )}
       </nav>
       <div className="p-4 border-t border-sidebar-border space-y-3">
-        <div className="rounded-lg bg-sidebar-accent/50 px-3 py-2"><p className="text-xs font-medium text-sidebar-foreground truncate">{user?.full_name || user?.email || 'Usuário'}</p><p className="text-[11px] text-sidebar-foreground/50">{user?.role === 'admin' ? 'Administrador da agência' : 'Usuário'}</p></div>
+        <div className="rounded-lg bg-sidebar-accent/50 px-3 py-2"><p className="text-xs font-medium text-sidebar-foreground truncate">{user?.full_name || user?.email || 'Usuário'}</p><p className="text-[11px] text-sidebar-foreground/50">{isAdmin ? 'Administrador da agência' : user?.account_role === 'company_admin' ? 'Administrador da empresa' : 'Operador'}</p></div>
         <button onClick={() => logout(true)} className="w-full rounded-lg px-3 py-2 text-left text-xs text-sidebar-foreground/60 hover:bg-red-500/10 hover:text-red-300">Sair da conta</button>
         <p className="text-xs text-sidebar-foreground/40">By Figueira Marketing</p>
       </div>
