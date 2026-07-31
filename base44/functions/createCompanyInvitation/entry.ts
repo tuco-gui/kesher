@@ -5,29 +5,31 @@ export default async function(req: Request) {
     const base44 = createClientFromRequest(req);
     const authUser = await base44.auth.me();
     if (!authUser) return Response.json({ error: 'Unauthorized' }, { status: 401 });
-    const { email, client_id, permissions = {} } = await req.json();
+    const { email, client_id, permissions = {}, account_role = 'operator' } = await req.json();
     if (!email || !client_id) return Response.json({ error: 'email e client_id são obrigatórios' }, { status: 400 });
+    if (!['operator', 'company_admin'].includes(account_role)) return Response.json({ error: 'Papel inválido' }, { status: 400 });
+
     const [client, rows] = await Promise.all([
       base44.asServiceRole.entities.Client.get(client_id),
-      base44.asServiceRole.entities.User.filter({ email: String(authUser.email || '').toLowerCase() }, '-created_date', 5)
+      base44.asServiceRole.entities.User.filter({ email: String(authUser.email || '').toLowerCase() }, '-created_date', 20)
     ]);
-    const current = (rows || [])[0];
+    const current = (rows || []).find((row) => row.active !== false) || (rows || [])[0];
     const companyIds = Array.isArray(current?.company_ids) ? current.company_ids : [];
-    const allowed = authUser.role === 'admin' || String(client?.owner_email || '').toLowerCase() === String(authUser.email || '').toLowerCase() || (current?.account_role === 'company_admin' && companyIds.includes(client_id));
+    const allowed = authUser.role === 'admin' ||
+      String(client?.owner_email || '').toLowerCase() === String(authUser.email || '').toLowerCase() ||
+      (current?.account_role === 'company_admin' && companyIds.includes(client_id));
     if (!allowed) return Response.json({ error: 'Sem permissão para convidar nesta empresa' }, { status: 403 });
-    // O envio do convite nativo acontece no cliente autenticado via base44.users.inviteUser().
-    // Esta função grava apenas o vínculo e as permissões da empresa.
-    // Revoga convites pendentes anteriores para o mesmo e-mail/empresa, evitando
-    // que a tela acumule múltiplos convites concorrentes.
+
     const normalizedEmail = String(email).trim().toLowerCase();
     const previous = await base44.asServiceRole.entities.UserInvitation.filter({ email: normalizedEmail, status: 'pending' }, '-created_date', 50);
-    await Promise.all((previous || []).filter((row) => Array.isArray(row.client_ids) && row.client_ids.includes(client_id)).map((row) =>
-      base44.asServiceRole.entities.UserInvitation.update(row.id, { status: 'revoked' })
-    ));
+    await Promise.all((previous || [])
+      .filter((row) => Array.isArray(row.client_ids) && row.client_ids.includes(client_id))
+      .map((row) => base44.asServiceRole.entities.UserInvitation.update(row.id, { status: 'revoked' })));
+
     const invitation = await base44.asServiceRole.entities.UserInvitation.create({
       email: normalizedEmail,
       role: 'user',
-      account_role: 'operator',
+      account_role,
       client_ids: [client_id],
       permissions,
       status: 'pending',
