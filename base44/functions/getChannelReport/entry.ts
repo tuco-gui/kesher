@@ -112,7 +112,17 @@ export default async function(req: Request) {
       reviews = await base44.asServiceRole.entities.Review.filter({ channel_id }, '-created_date', 5000);
     }
 
-    const mapped = reviews
+    const deduplicated = new Map();
+    for (const review of reviews) {
+      const rawId = review.external_review_id || review.google_review_id || review.id;
+      const key = String(rawId || '').split('/').pop();
+      const current = deduplicated.get(key);
+      const priority = ['posted', 'respondida', 'generated', 'gerada'].includes(review.response_status) ? 2 : 1;
+      const currentPriority = current && ['posted', 'respondida', 'generated', 'gerada'].includes(current.response_status) ? 2 : 1;
+      if (!current || priority > currentPriority) deduplicated.set(key, review);
+    }
+
+    const mapped = Array.from(deduplicated.values())
       .map(review => mapReview(review, client?.name || ''))
       .filter(review => !from_date && !to_date ? true : inDateRange(review.reviewed_at, from_date, to_date));
 
