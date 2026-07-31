@@ -7,8 +7,8 @@ function getSecret(name: string): string {
 }
 function normalizeUrl(value: string): string {
   if (!value) return '';
-  const withProtocol = /^https?:\\/\\//i.test(value) ? value : 'https://' + value;
-  return withProtocol.replace(/\\/+$/, '');
+  const withProtocol = /^https?:\/\//i.test(value) ? value : 'https://' + value;
+  return withProtocol.replace(/\/+$/, '');
 }
 function reviewIdPart(value: string): string {
   return String(value || '').split('/').pop() || '';
