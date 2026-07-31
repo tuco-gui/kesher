@@ -75,6 +75,11 @@ export default async function(req: Request) {
 
     const existing = await base44.asServiceRole.entities.Review.filter({ google_review_id });
     const current = existing[0];
+    const excludedIds = Array.isArray(replyConfig.excluded_review_ids) ? replyConfig.excluded_review_ids : [];
+    const shortReviewId = String(google_review_id || '').split('/').pop() || '';
+    if (current?.do_not_reply === true || excludedIds.includes(google_review_id) || excludedIds.includes(shortReviewId)) {
+      return Response.json({ success: false, skipped: true, reason: 'manual_exclusion', message: 'Esta avaliação está marcada como Não responder', review_id: current?.id || null }, { status: 200 });
+    }
     if (current?.response_status === 'posted') {
       return Response.json({ success: false, skipped: true, reason: 'already_posted', message: 'Esta avaliação já possui resposta publicada', review_id: current.id }, { status: 200 });
     }
