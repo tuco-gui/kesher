@@ -33,11 +33,12 @@ export default function ClientLayout() {
 
   const load = async () => {
     try {
-      const c = await base44.entities.Client.get(id);
-      if (!isAdmin && c.assigned_user_id !== user?.id) { navigate('/clients'); return; }
+      const response = await base44.functions.invoke('getAccessibleWorkspace');
+      const workspace = response.data || {};
+      const c = (workspace.clients || []).find(item => item.id === id);
+      if (!c) { navigate('/clients'); return; }
       setClient(c);
-      const chs = await base44.entities.Channel.filter({ client_id: id });
-      setChannels(chs);
+      setChannels((workspace.channels || []).filter(channel => channel.client_id === id));
     } catch (e) { console.error(e); }
     setLoading(false);
   };
