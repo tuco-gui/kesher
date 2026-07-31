@@ -30,11 +30,11 @@ export default function Layout() {
           <img
             src="https://media.base44.com/images/public/6a6ab6f7098ed317e27840f1/81aac9708_LOGO_1-1_BRANCO.png"
             alt="KESHER"
-            className="w-[86px] h-[86px] object-contain self-center"
+            className="w-[103px] h-[103px] object-contain self-center"
           />
 
           <div className="self-center">
-            <p className="text-sm text-sidebar-foreground/50">Hub de automações sociais</p>
+            <p className="text-xs text-sidebar-foreground/50">Hub de automações sociais</p>
           </div>
         </div>
       </div>
