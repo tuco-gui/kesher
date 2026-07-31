@@ -15,7 +15,7 @@ export default async function(req: Request) {
     const companyIds = Array.isArray(current?.company_ids) ? current.company_ids : [];
     const allowed = authUser.role === 'admin' || String(client?.owner_email || '').toLowerCase() === String(authUser.email || '').toLowerCase() || (current?.account_role === 'company_admin' && companyIds.includes(client_id));
     if (!allowed) return Response.json({ error: 'Sem permissão para convidar nesta empresa' }, { status: 403 });
-    try { await base44.asServiceRole.users.inviteUser(String(email).trim(), 'user'); } catch (_) { /* invitation may already exist; local invitation remains authoritative */ }
+    await base44.asServiceRole.users.inviteUser(String(email).trim(), 'user');
     const invitation = await base44.asServiceRole.entities.UserInvitation.create({
       email: String(email).trim().toLowerCase(),
       role: 'user',
