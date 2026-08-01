@@ -30,13 +30,14 @@ Deno.serve(async (req) => {
     const integrations = await base44.asServiceRole.entities.Integration.filter({
       client_id,
       integration_type: "meta",
-      status: "connected",
     });
-    const integration = integrations?.[0];
+    const integration = (integrations || []).find((item) =>
+      ["connected", "conectado"].includes(String(item?.status || "").toLowerCase())
+    ) || integrations?.[0];
     const token = integration?.credentials?.meta_user_access_token;
     if (!token) return json({ error: "Conecte a Meta antes de listar os ativos" }, 400);
 
-    const version = Deno.env.get("META_GRAPH_VERSION") || "v22.0";
+    const version = Deno.env.get("META_GRAPH_VERSION") || "v23.0";
     const url = new URL(`https://graph.facebook.com/${version}/me/accounts`);
     url.searchParams.set("fields", "id,name,instagram_business_account{id,username,name}");
     url.searchParams.set("access_token", token);
