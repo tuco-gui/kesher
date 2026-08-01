@@ -69,6 +69,18 @@ export default function IntegrationsTab({ clientId }) {
   };
 
   const handleSave = async () => {
+    if (integType === 'meta' && !editTarget) {
+      try {
+        const resp = await base44.functions.invoke('startMetaOAuth', { client_id: clientId });
+        const data = resp.data || {};
+        if (data.error) throw new Error(data.error);
+        window.location.assign(data.authorization_url);
+      } catch (e) {
+        toast({ title: 'Não foi possível iniciar a Meta', description: e.message, variant: 'destructive' });
+      }
+      return;
+    }
+
     const credentials = {};
     if (integType === 'zernio') credentials.api_token = apiToken;
     else if (integType === 'evolution') { credentials.api_key = apiKey; credentials.api_url = apiUrl; credentials.instance_name = instanceName; }
@@ -159,7 +171,12 @@ export default function IntegrationsTab({ clientId }) {
                 </Select>
               </div>
             )}
-            {integType === 'evolution' ? (
+            {integType === 'meta' ? (
+              <div className="space-y-3">
+                <div className="p-3 rounded-md bg-slate-50 border text-sm text-slate-700">A Meta será conectada por OAuth. Nenhum token será digitado ou exposto no navegador.</div>
+                <p className="text-xs text-muted-foreground">Depois da autorização, você poderá escolher a Página do Facebook e o Instagram profissional na aba Canais.</p>
+              </div>
+            ) : integType === 'evolution' ? (
               <>
                 <div>
                   <Label>Evolution API URL</Label>
@@ -183,7 +200,7 @@ export default function IntegrationsTab({ clientId }) {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDialogOpen(false)}>Cancelar</Button>
-            <Button onClick={handleSave}>Salvar</Button>
+            <Button onClick={handleSave}>{integType === 'meta' && !editTarget ? 'Conectar com Meta' : 'Salvar'}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
