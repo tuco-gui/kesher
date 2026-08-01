@@ -31,6 +31,11 @@ export default function ChannelsTab({ clientId }) {
   const [channelType, setChannelType] = useState('google_business');
   const [channelName, setChannelName] = useState('');
   const [zernioIntegrations, setZernioIntegrations] = useState([]);
+  const [metaConnected, setMetaConnected] = useState(false);
+  const [metaAssets, setMetaAssets] = useState([]);
+  const [selectedMetaPageId, setSelectedMetaPageId] = useState('');
+  const [selectedInstagramId, setSelectedInstagramId] = useState('');
+  const [loadingMetaAssets, setLoadingMetaAssets] = useState(false);
   const [selectedIntegrationId, setSelectedIntegrationId] = useState('');
   const [locations, setLocations] = useState([]);
   const [selectedLocationId, setSelectedLocationId] = useState('');
@@ -55,11 +60,15 @@ export default function ChannelsTab({ clientId }) {
     setSelectedIntegrationId('');
     setLocations([]);
     setSelectedLocationId('');
+    setMetaAssets([]);
+    setSelectedMetaPageId('');
+    setSelectedInstagramId('');
     setDialogOpen(true);
     try {
       const workspace = await base44.functions.invoke('getAccessibleWorkspace');
-      const ints = (workspace.data?.integrations || []).filter(i => i.client_id === clientId && i.integration_type === 'zernio');
-      setZernioIntegrations(ints);
+      const all = (workspace.data?.integrations || []).filter(i => i.client_id === clientId);
+      setZernioIntegrations(all.filter(i => i.integration_type === 'zernio'));
+      setMetaConnected(all.some(i => i.integration_type === 'meta' && i.status === 'conectado'));
     } catch (e) { console.error(e); }
   };
 
@@ -87,6 +96,20 @@ export default function ChannelsTab({ clientId }) {
     setLoadingLocations(false);
   };
 
+  const loadMetaAssets = async () => {
+    setLoadingMetaAssets(true);
+    try {
+      const resp = await base44.functions.invoke('listMetaAssets', { client_id: clientId });
+      const data = resp.data || {};
+      if (data.error) toast({ title: 'Erro na Meta', description: data.error, variant: 'destructive' });
+      else setMetaAssets(data.pages || []);
+    } catch (e) {
+      const details = e?.response?.data || e?.data || {};
+      toast({ title: 'Erro ao buscar Páginas', description: details.error || e.message || 'Falha ao consultar a Meta.', variant: 'destructive' });
+    }
+    setLoadingMetaAssets(false);
+  };
+
   const onLocationChange = (locId) => {
     setSelectedLocationId(locId);
     const loc = locations.find(l => l.location_id === locId);
@@ -95,6 +118,31 @@ export default function ChannelsTab({ clientId }) {
 
   const handleConnect = async () => {
     try {
+      if (['tiktok', 'whatsapp', 'youtube'].includes(channelType)) {
+        toast({ title: 'Canal em preparação', description: 'A conexão deste canal será liberada em uma próxima etapa.', variant: 'destructive' });
+        return;
+      }
+      if (['instagram', 'facebook_page', 'messenger'].includes(channelType)) {
+        if (!metaConnected) {
+          toast({ title: 'Conecte a Meta primeiro', description: 'Abra a aba Integrações e conecte sua conta Meta.', variant: 'destructive' });
+          return;
+        }
+        if (!selectedMetaPageId) {
+          toast({ title: 'Selecione uma Página', description: 'Escolha a Página do Facebook para este canal.', variant: 'destructive' });
+          return;
+        }
+        if (channelType === 'instagram' && !selectedInstagramId) {
+          toast({ title: 'Selecione o Instagram', description: 'Escolha a conta profissional vinculada à Página.', variant: 'destructive' });
+          return;
+        }
+        const resp = await base44.functions.invoke('connectMetaChannel', { client_id: clientId, channel_type: channelType, page_id: selectedMetaPageId, instagram_id: selectedInstagramId || undefined });
+        if (resp.data?.error) throw new Error(resp.data.error);
+        toast({ title: 'Canal conectado', description: 'A conexão Meta foi salva com segurança.' });
+        setDialogOpen(false);
+        load();
+        return;
+      }
+
       const config = {};
       if (channelType === 'google_business') {
         const loc = locations.find(l => l.location_id === selectedLocationId);
@@ -197,7 +245,7 @@ export default function ChannelsTab({ clientId }) {
           <div className="space-y-4 py-4">
             <div>
               <Label>Tipo de Canal</Label>
-              <Select value={channelType} onValueChange={setChannelType}>
+              <Select value={channelType} onValueChange={(value) => { setChannelType(value); setSelectedMetaPageId(''); setSelectedInstagramId(''); setMetaAssets([]); if (['instagram', 'facebook_page', 'messenger'].includes(value) && metaConnected) loadMetaAssets(); }}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
                   {channelTypes.map(c => <SelectItem key={c.value} value={c.value}>{c.label}</SelectItem>)}
@@ -208,6 +256,35 @@ export default function ChannelsTab({ clientId }) {
               <Label>Nome do Canal (opcional)</Label>
               <Input value={channelName} onChange={(e) => setChannelName(e.target.value)} placeholder={typeLabel(channelType)} />
             </div>
+            {['instagram', 'facebook_page', 'messenger'].includes(channelType) && (
+              <>
+                {!metaConnected ? (
+                  <div className="flex items-start gap-2 p-3 rounded-md bg-amber-50 border border-amber-200 text-amber-800 text-sm"><AlertCircle className="w-4 h-4 mt-0.5 shrink-0" /><span>Conecte a Meta primeiro na aba Integrações. Nenhum canal será criado sem uma conexão real.</span></div>
+                ) : loadingMetaAssets ? (
+                  <div className="flex items-center gap-2 text-sm text-muted-foreground py-2"><Loader2 className="w-4 h-4 animate-spin" /> Carregando Páginas autorizadas...</div>
+                ) : (
+                  <>
+                    <div>
+                      <Label>Página do Facebook</Label>
+                      <Select value={selectedMetaPageId} onValueChange={(value) => { setSelectedMetaPageId(value); setSelectedInstagramId(''); if (!channelName) setChannelName(metaAssets.find(p => p.page_id === value)?.page_name || ''); }}>
+                        <SelectTrigger><SelectValue placeholder="Selecione uma Página" /></SelectTrigger>
+                        <SelectContent>{metaAssets.map(p => <SelectItem key={p.page_id} value={p.page_id}>{p.page_name}</SelectItem>)}</SelectContent>
+                      </Select>
+                    </div>
+                    {channelType === 'instagram' && selectedMetaPageId && (
+                      <div>
+                        <Label>Conta profissional do Instagram</Label>
+                        <Select value={selectedInstagramId} onValueChange={setSelectedInstagramId}>
+                          <SelectTrigger><SelectValue placeholder="Selecione o Instagram" /></SelectTrigger>
+                          <SelectContent>{metaAssets.filter(p => p.page_id === selectedMetaPageId && p.instagram).map(p => <SelectItem key={p.instagram.id} value={p.instagram.id}>@{p.instagram.username || p.instagram.name || p.instagram.id}</SelectItem>)}</SelectContent>
+                        </Select>
+                        {!metaAssets.find(p => p.page_id === selectedMetaPageId)?.instagram && <p className="text-xs text-muted-foreground mt-1">Esta Página não possui um Instagram profissional vinculado.</p>}
+                      </div>
+                    )}
+                  </>
+                )}
+              </>
+            )}
             {channelType === 'google_business' && (
               <>
                 {zernioIntegrations.length === 0 ? (
