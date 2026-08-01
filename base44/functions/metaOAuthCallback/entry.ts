@@ -13,6 +13,23 @@ function redirectUrl(baseUrl: string, clientId: string, status: string, message 
   if (message) url.searchParams.set('message', message);
   return url.toString();
 }
+function oauthResultHtml(targetUrl: string, status: string, clientId: string) {
+  const target = JSON.stringify(targetUrl);
+  const targetOrigin = JSON.stringify(new URL(targetUrl).origin);
+  const payload = JSON.stringify({ source: 'kesher-meta-oauth', status, clientId });
+  return new Response(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Conexão Meta</title></head><body><p>Conexão processada. Esta janela será fechada.</p><script>
+const result = ${payload};
+if (window.opener && !window.opener.closed) {
+  window.opener.postMessage(result, ${targetOrigin});
+  window.close();
+} else {
+  window.location.replace(${target});
+}
+</script></body></html>`, {
+    status: 200,
+    headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }
+  });
+}
 export default async function(req: Request) {
   const requestUrl = new URL(req.url);
   const error = requestUrl.searchParams.get('error');
@@ -34,7 +51,7 @@ export default async function(req: Request) {
     const stateData = JSON.parse(payloadText);
     clientId = stateData.client_id || '';
     if (!clientId || !stateData.email || Number(stateData.exp) < Date.now()) throw new Error('Estado OAuth expirado');
-    if (error || !code) return Response.redirect(redirectUrl(appUrl, clientId, 'cancelled', errorDescription), 302);
+    if (error || !code) return oauthResultHtml(redirectUrl(appUrl, clientId, 'cancelled', 'A autorização foi cancelada.'), 'cancelled', clientId);
     const graphVersion = Deno.env.get('META_GRAPH_VERSION') || 'v23.0';
     const tokenParams = new URLSearchParams({ client_id: metaAppId, client_secret: appSecret, redirect_uri: redirectUri, code });
     const shortResponse = await fetch('https://graph.facebook.com/' + graphVersion + '/oauth/access_token?' + tokenParams.toString());
@@ -51,10 +68,10 @@ export default async function(req: Request) {
     const credentials = { ...(current?.credentials || {}), meta_user_access_token: accessToken, connected_at: new Date().toISOString(), graph_version: graphVersion, connected_email: stateData.email };
     if (current) await base44.asServiceRole.entities.Integration.update(current.id, { credentials, status: 'conectado' });
     else await base44.asServiceRole.entities.Integration.create({ client_id: clientId, integration_type: 'meta', credentials, status: 'conectado' });
-    return Response.redirect(redirectUrl(appUrl, clientId, 'connected'), 302);
+    return oauthResultHtml(redirectUrl(appUrl, clientId, 'connected'), 'connected', clientId);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error || 'Erro OAuth');
-    if (clientId) return Response.redirect(redirectUrl(appUrl, clientId, 'error', message), 302);
+    if (clientId) return oauthResultHtml(redirectUrl(appUrl, clientId, 'error', 'Não foi possível concluir a conexão Meta.'), 'error', clientId);
     return new Response('Falha na conexão Meta: ' + message, { status: 400 });
   }
 }
