@@ -15,16 +15,14 @@ function redirectUrl(baseUrl: string, clientId: string, status: string, message 
 }
 function oauthResultHtml(targetUrl: string, status: string, clientId: string) {
   const target = JSON.stringify(targetUrl);
-  const targetOrigin = JSON.stringify(new URL(targetUrl).origin);
-  const payload = JSON.stringify({ source: 'kesher-meta-oauth', status, clientId });
-  return new Response(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Conexão Meta</title></head><body><p>Conexão processada. Esta janela será fechada.</p><script>
-const result = ${payload};
-if (window.opener && !window.opener.closed) {
-  window.opener.postMessage(result, ${targetOrigin});
+  return new Response(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Conexão Meta</title><style>body{font-family:Arial,sans-serif;padding:32px;color:#222}button{padding:10px 16px;border:0;border-radius:8px;background:#111;color:#fff;cursor:pointer}a{display:inline-block;margin-left:10px;color:#444}</style></head><body><p>Conexão processada. Esta janela será fechada.</p><button id="close">Fechar janela</button><a href=${target}>Voltar ao Kesher</a><script>
+function finish() {
   window.close();
-} else {
-  window.location.replace(${target});
+  setTimeout(() => window.close(), 100);
+  setTimeout(() => window.close(), 500);
 }
+document.getElementById('close').addEventListener('click', finish);
+window.addEventListener('load', finish);
 </script></body></html>`, {
     status: 200,
     headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' }
