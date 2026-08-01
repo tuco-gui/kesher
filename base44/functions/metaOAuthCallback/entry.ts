@@ -1,0 +1,60 @@
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
+function decodeBase64Url(value: string) { const padded = value.replaceAll('-', '+').replaceAll('_', '/') + '==='.slice((value.length + 3) % 4); return atob(padded); }
+async function verifyState(payload: string, signature: string, secret: string) {
+  const key = await crypto.subtle.importKey('raw', new TextEncoder().encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['verify']);
+  const normalized = signature.replaceAll('-', '+').replaceAll('_', '/');
+  const bytes = Uint8Array.from(atob(normalized), (char) => char.charCodeAt(0));
+  return crypto.subtle.verify('HMAC', key, bytes, new TextEncoder().encode(payload));
+}
+function redirectUrl(baseUrl: string, clientId: string, status: string, message = '') {
+  const url = new URL(baseUrl);
+  url.pathname = '/client/' + encodeURIComponent(clientId) + '/';
+  url.searchParams.set('meta', status);
+  if (message) url.searchParams.set('message', message);
+  return url.toString();
+}
+export default async function(req: Request) {
+  const requestUrl = new URL(req.url);
+  const error = requestUrl.searchParams.get('error');
+  const errorDescription = requestUrl.searchParams.get('error_description') || error || '';
+  const state = requestUrl.searchParams.get('state') || '';
+  const code = requestUrl.searchParams.get('code') || '';
+  const appUrl = Deno.env.get('META_APP_URL') || requestUrl.origin;
+  if (!state) return new Response('Estado OAuth ausente', { status: 400 });
+  let clientId = '';
+  try {
+    const parts = state.split('.');
+    const payloadText = decodeBase64Url(parts[0]);
+    const stateSecret = Deno.env.get('META_STATE_SECRET') || Deno.env.get('META_APP_SECRET');
+    const metaAppId = Deno.env.get('META_APP_ID');
+    const appSecret = Deno.env.get('META_APP_SECRET');
+    const redirectUri = Deno.env.get('META_REDIRECT_URI');
+    if (!stateSecret || !metaAppId || !appSecret || !redirectUri) throw new Error('Segredos Meta incompletos');
+    if (!parts[1] || !(await verifyState(payloadText, parts[1], stateSecret))) throw new Error('Estado OAuth inválido');
+    const stateData = JSON.parse(payloadText);
+    clientId = stateData.client_id || '';
+    if (!clientId || !stateData.email || Number(stateData.exp) < Date.now()) throw new Error('Estado OAuth expirado');
+    if (error || !code) return Response.redirect(redirectUrl(appUrl, clientId, 'cancelled', errorDescription), 302);
+    const graphVersion = Deno.env.get('META_GRAPH_VERSION') || 'v23.0';
+    const tokenParams = new URLSearchParams({ client_id: metaAppId, client_secret: appSecret, redirect_uri: redirectUri, code });
+    const shortResponse = await fetch('https://graph.facebook.com/' + graphVersion + '/oauth/access_token?' + tokenParams.toString());
+    const shortData = await shortResponse.json();
+    if (!shortResponse.ok || !shortData.access_token) throw new Error(shortData.error?.message || 'Falha ao trocar código OAuth');
+    const longParams = new URLSearchParams({ grant_type: 'fb_exchange_token', client_id: metaAppId, client_secret: appSecret, fb_exchange_token: shortData.access_token });
+    const longResponse = await fetch('https://graph.facebook.com/' + graphVersion + '/oauth/access_token?' + longParams.toString());
+    const longData = await longResponse.json();
+    const accessToken = longData.access_token || shortData.access_token;
+    if (!accessToken) throw new Error('Meta não retornou token de acesso');
+    const base44 = createClientFromRequest(req);
+    const integrations = await base44.asServiceRole.entities.Integration.filter({ client_id: clientId, integration_type: 'meta' });
+    const current = integrations?.[0];
+    const credentials = { ...(current?.credentials || {}), meta_user_access_token: accessToken, connected_at: new Date().toISOString(), graph_version: graphVersion, connected_email: stateData.email };
+    if (current) await base44.asServiceRole.entities.Integration.update(current.id, { credentials, status: 'conectado' });
+    else await base44.asServiceRole.entities.Integration.create({ client_id: clientId, integration_type: 'meta', credentials, status: 'conectado' });
+    return Response.redirect(redirectUrl(appUrl, clientId, 'connected'), 302);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error || 'Erro OAuth');
+    if (clientId) return Response.redirect(redirectUrl(appUrl, clientId, 'error', message), 302);
+    return new Response('Falha na conexão Meta: ' + message, { status: 400 });
+  }
+}
