@@ -67,17 +67,21 @@ Deno.serve(async (req) => {
         ? `Messenger · ${page.name}`
         : page.name;
 
-    const existing = await base44.asServiceRole.entities.Channel.filter({
+    // Channel usa o modelo canônico do app: channel_type/channel_name e
+    // status em português. Não use type/name/connected (modelo legado).
+    const existingRows = await base44.asServiceRole.entities.Channel.filter({
       client_id: clientId,
-      type: channelType,
-      "config.page_id": pageId,
     });
+    const existing = (existingRows || []).find((item) =>
+      item?.channel_type === channelType && item?.config?.page_id === pageId
+    );
+
     const data = {
       client_id: clientId,
-      type: channelType,
-      name: displayName,
-      status: "connected",
-      connected_at: new Date().toISOString(),
+      channel_type: channelType,
+      channel_name: displayName,
+      status: "ativo",
+      connected_at: new Date().toISOString().split("T")[0],
       config: {
         provider: "meta",
         page_id: pageId,
@@ -87,8 +91,8 @@ Deno.serve(async (req) => {
       },
     };
 
-    const channel = existing?.[0]
-      ? await base44.asServiceRole.entities.Channel.update(existing[0].id, data)
+    const channel = existing
+      ? await base44.asServiceRole.entities.Channel.update(existing.id, data)
       : await base44.asServiceRole.entities.Channel.create(data);
 
     return json({ channel });
