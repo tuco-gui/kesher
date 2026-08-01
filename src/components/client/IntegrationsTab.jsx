@@ -50,6 +50,24 @@ export default function IntegrationsTab({ clientId }) {
 
   useEffect(() => { load(); }, [clientId]);
 
+  useEffect(() => {
+    const handleOAuthMessage = (event) => {
+      const data = event?.data;
+      if (!data || data.source !== 'kesher-meta-oauth' || data.clientId !== clientId) return;
+      setDialogOpen(false);
+      if (data.status === 'connected') {
+        toast({ title: 'Meta conectada', description: 'A conexão foi concluída com sucesso.' });
+      } else if (data.status === 'cancelled') {
+        toast({ title: 'Conexão cancelada', description: 'A autorização da Meta não foi concluída.' });
+      } else {
+        toast({ title: 'Erro na conexão Meta', description: 'Não foi possível concluir a conexão. Tente novamente.', variant: 'destructive' });
+      }
+      load();
+    };
+    window.addEventListener('message', handleOAuthMessage);
+    return () => window.removeEventListener('message', handleOAuthMessage);
+  }, [clientId]);
+
   const openAdd = () => {
     setEditTarget(null);
     setIntegType('zernio');
@@ -71,10 +89,14 @@ export default function IntegrationsTab({ clientId }) {
   const handleSave = async () => {
     if (integType === 'meta' && !editTarget) {
       try {
+        const oauthWindow = window.open('about:blank', 'kesher-meta-oauth', 'popup=yes,width=640,height=760');
+        if (!oauthWindow) {
+          throw new Error('Permita pop-ups para concluir a conexão com a Meta.');
+        }
         const resp = await base44.functions.invoke('startMetaOAuth', { client_id: clientId });
         const data = resp.data || {};
-        if (data.error) throw new Error(data.error);
-        window.location.assign(data.authorization_url);
+        if (data.error || !data.authorization_url) throw new Error(data.error || 'URL de autorização não recebida.');
+        oauthWindow.location.href = data.authorization_url;
       } catch (e) {
         const details = e?.response?.data || e?.data || {};
         const missing = Array.isArray(details.missing_secrets) ? ` Segredos ausentes: ${details.missing_secrets.join(', ')}.` : '';
