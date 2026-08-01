@@ -50,6 +50,38 @@ export default function IntegrationsTab({ clientId }) {
 
   useEffect(() => { load(); }, [clientId]);
 
+  const pollForMetaConnection = () => {
+    let attempts = 0;
+    const timer = window.setInterval(async () => {
+      attempts += 1;
+      try {
+        const workspace = await base44.functions.invoke('getAccessibleWorkspace');
+        const connected = (workspace.data?.integrations || []).some((item) =>
+          item.client_id === clientId &&
+          item.integration_type === 'meta' &&
+          ['connected', 'conectado'].includes(String(item.status || '').toLowerCase())
+        );
+        if (connected) {
+          window.clearInterval(timer);
+          setDialogOpen(false);
+          toast({ title: 'Meta conectada', description: 'A conexão foi concluída com sucesso.' });
+          load();
+          return;
+        }
+      } catch (_) {
+        // O callback pode concluir enquanto a janela ainda está voltando.
+      }
+      if (attempts >= 80) {
+        window.clearInterval(timer);
+        toast({
+          title: 'Aguardando conexão Meta',
+          description: 'A autorização foi concluída, mas a atualização demorou. Atualize a tela para continuar.',
+          variant: 'destructive',
+        });
+      }
+    }, 1500);
+  };
+
   useEffect(() => {
     const handleOAuthMessage = (event) => {
       const data = event?.data;
@@ -96,6 +128,7 @@ export default function IntegrationsTab({ clientId }) {
         const resp = await base44.functions.invoke('startMetaOAuth', { client_id: clientId });
         const data = resp.data || {};
         if (data.error || !data.authorization_url) throw new Error(data.error || 'URL de autorização não recebida.');
+        pollForMetaConnection();
         oauthWindow.location.href = data.authorization_url;
       } catch (e) {
         const details = e?.response?.data || e?.data || {};
