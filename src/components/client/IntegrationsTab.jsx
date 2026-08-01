@@ -76,7 +76,13 @@ export default function IntegrationsTab({ clientId }) {
         if (data.error) throw new Error(data.error);
         window.location.assign(data.authorization_url);
       } catch (e) {
-        toast({ title: 'Não foi possível iniciar a Meta', description: e.message, variant: 'destructive' });
+        const details = e?.response?.data || e?.data || {};
+        const missing = Array.isArray(details.missing_secrets) ? ` Segredos ausentes: ${details.missing_secrets.join(', ')}.` : '';
+        toast({
+          title: 'Não foi possível iniciar a Meta',
+          description: `${details.error || e.message || 'Erro desconhecido.'}${missing}`,
+          variant: 'destructive',
+        });
       }
       return;
     }
