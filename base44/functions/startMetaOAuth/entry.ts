@@ -25,9 +25,16 @@ export default async function(req: Request) {
     const owner = String(client.owner_email || '').trim().toLowerCase() === email;
     if (!agencyAdmin && !companyAdmin && !owner && !appUser?.permissions?.edit) return Response.json({ error: 'Sem permissão para conectar a Meta nesta empresa' }, { status: 403 });
     const metaAppId = Deno.env.get('META_APP_ID');
+    const metaAppSecret = Deno.env.get('META_APP_SECRET');
     const redirectUri = Deno.env.get('META_REDIRECT_URI');
-    const stateSecret = Deno.env.get('META_STATE_SECRET') || Deno.env.get('META_APP_SECRET');
-    if (!metaAppId || !redirectUri || !stateSecret) return Response.json({ error: 'Integração Meta ainda não configurada no servidor', required_secrets: ['META_APP_ID', 'META_APP_SECRET', 'META_REDIRECT_URI', 'META_STATE_SECRET'] }, { status: 503 });
+    const stateSecret = Deno.env.get('META_STATE_SECRET') || metaAppSecret;
+    const missingSecrets = [
+      !metaAppId ? 'META_APP_ID' : null,
+      !metaAppSecret ? 'META_APP_SECRET' : null,
+      !redirectUri ? 'META_REDIRECT_URI' : null,
+      !stateSecret ? 'META_STATE_SECRET (ou META_APP_SECRET)' : null,
+    ].filter(Boolean);
+    if (missingSecrets.length) return Response.json({ error: 'Integração Meta ainda não configurada no servidor', missing_secrets: missingSecrets }, { status: 503 });
     const graphVersion = Deno.env.get('META_GRAPH_VERSION') || 'v23.0';
     const scopes = Deno.env.get('META_OAUTH_SCOPES') || 'pages_show_list,pages_read_engagement,pages_manage_metadata,instagram_basic,instagram_manage_comments,instagram_manage_messages';
     const payload = JSON.stringify({ client_id, email, exp: Date.now() + 10 * 60 * 1000, nonce: crypto.randomUUID() });
