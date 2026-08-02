@@ -1,0 +1,70 @@
+{
+  "name": "MetaConversation",
+  "type": "object",
+  "properties": {
+    "client_id": {
+      "type": "string"
+    },
+    "channel_id": {
+      "type": "string"
+    },
+    "provider": {
+      "type": "string"
+    },
+    "external_conversation_id": {
+      "type": "string"
+    },
+    "participant_id": {
+      "type": "string"
+    },
+    "participant_name": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "open",
+        "closed",
+        "archived"
+      ],
+      "default": "open"
+    },
+    "unread_count": {
+      "type": "number",
+      "default": 0
+    },
+    "last_message_text": {
+      "type": "string"
+    },
+    "last_message_at": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "client_id",
+    "channel_id",
+    "external_conversation_id"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
