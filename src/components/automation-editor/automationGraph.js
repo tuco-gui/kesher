@@ -228,6 +228,52 @@ export function createLegacyGraph(automation = {}) {
     return sanitizeGraph({ nodes, edges, viewport: { x: 0, y: 0, zoom: 0.8 } });
   }
 
+  if (config.template_id === 'instagram-dm') {
+    const nodes = [
+      { id: 'trigger-instagram-dm', type: 'trigger', position: { x: 40, y: 180 }, data: { label: 'Mensagem recebida no Instagram Direct', trigger: 'message' } },
+      { id: 'message-instagram-dm', type: 'message', position: { x: 340, y: 180 }, data: { label: 'Enviar resposta inicial', mode: 'template', text: 'Recebemos sua mensagem. Vou ajudar voce por aqui.', tone: 'amigavel', delivery: 'message' } },
+      { id: 'handoff-instagram-dm', type: 'transfer_human', position: { x: 640, y: 180 }, data: { label: 'Transferir quando necessario', value: 'atendimento_instagram' } },
+      { id: 'stop-instagram-dm', type: 'stop', position: { x: 940, y: 180 }, data: { label: 'Encerrar atendimento no Direct' } },
+    ];
+    const edges = nodes.slice(0, -1).map((node, index) => ({ id: edgeId(node.id, nodes[index + 1].id, index), source: node.id, target: nodes[index + 1].id }));
+    return sanitizeGraph({ nodes, edges, viewport: { x: 0, y: 0, zoom: 0.8 } });
+  }
+
+  if (config.template_id === 'facebook-comment') {
+    const nodes = [
+      { id: 'trigger-facebook-comment', type: 'trigger', position: { x: 40, y: 180 }, data: { label: 'Comentario em publicacao do Facebook', trigger: 'comment_any', keywords: [] } },
+      { id: 'message-facebook-comment', type: 'message', position: { x: 340, y: 180 }, data: { label: 'Responder comentario uma vez', mode: 'template', text: 'Obrigado pelo seu comentario!', tone: 'amigavel', delivery: 'public_reply' } },
+      { id: 'tag-facebook-comment', type: 'tag', position: { x: 640, y: 180 }, data: { label: 'Marcar comentario respondido', value: 'facebook_comentario_respondido' } },
+      { id: 'stop-facebook-comment', type: 'stop', position: { x: 940, y: 180 }, data: { label: 'Encerrar resposta no Facebook' } },
+    ];
+    const edges = nodes.slice(0, -1).map((node, index) => ({ id: edgeId(node.id, nodes[index + 1].id, index), source: node.id, target: nodes[index + 1].id }));
+    return sanitizeGraph({ nodes, edges, viewport: { x: 0, y: 0, zoom: 0.8 } });
+  }
+
+  if (config.template_id === 'facebook-keyword') {
+    const keywords = Array.isArray(config.keywords) && config.keywords.length ? config.keywords : ['quero', 'informacoes'];
+    const nodes = [
+      { id: 'trigger-facebook-keyword', type: 'trigger', position: { x: 40, y: 180 }, data: { label: 'Comentario com palavra-chave no Facebook', trigger: 'comment_any', keywords } },
+      { id: 'condition-facebook-keyword', type: 'condition', position: { x: 340, y: 180 }, data: { label: 'Validar palavra-chave', match: 'contains', keywords } },
+      { id: 'message-facebook-public', type: 'message', position: { x: 640, y: 100 }, data: { label: 'Confirmar envio privado', mode: 'template', text: 'Enviei as informacoes em mensagem privada.', tone: 'amigavel', delivery: 'public_reply' } },
+      { id: 'message-facebook-private', type: 'message', position: { x: 940, y: 180 }, data: { label: 'Responder em mensagem privada', mode: 'template', text: 'Aqui estao as informacoes que voce solicitou.', tone: 'amigavel', delivery: 'private_reply' } },
+      { id: 'stop-facebook-keyword', type: 'stop', position: { x: 1240, y: 180 }, data: { label: 'Encerrar fluxo por palavra-chave' } },
+    ];
+    const edges = nodes.slice(0, -1).map((node, index) => ({ id: edgeId(node.id, nodes[index + 1].id, index), source: node.id, target: nodes[index + 1].id }));
+    return sanitizeGraph({ nodes, edges, viewport: { x: 0, y: 0, zoom: 0.75 } });
+  }
+
+  if (config.template_id === 'messenger-dm') {
+    const nodes = [
+      { id: 'trigger-messenger-dm', type: 'trigger', position: { x: 40, y: 180 }, data: { label: 'Mensagem recebida no Messenger', trigger: 'message' } },
+      { id: 'ai-messenger-dm', type: 'ai_response', position: { x: 340, y: 180 }, data: { label: 'Responder no Messenger com IA', mode: 'ai', text: '', tone: 'amigavel', delivery: 'message' } },
+      { id: 'handoff-messenger-dm', type: 'transfer_human', position: { x: 640, y: 180 }, data: { label: 'Transferir conversa para humano', value: 'atendimento_messenger' } },
+      { id: 'stop-messenger-dm', type: 'stop', position: { x: 940, y: 180 }, data: { label: 'Encerrar atendimento no Messenger' } },
+    ];
+    const edges = nodes.slice(0, -1).map((node, index) => ({ id: edgeId(node.id, nodes[index + 1].id, index), source: node.id, target: nodes[index + 1].id }));
+    return sanitizeGraph({ nodes, edges, viewport: { x: 0, y: 0, zoom: 0.8 } });
+  }
+
   if (config.template_id === 'email-capture') {
     const nodes = [
       { id: 'trigger-email-template', type: 'trigger', position: { x: 40, y: 180 }, data: { label: 'Mensagem recebida no Direct', trigger: 'message' } },
