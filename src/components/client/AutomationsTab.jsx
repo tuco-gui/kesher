@@ -230,7 +230,10 @@ export default function AutomationsTab({ clientId, channels = [] }) {
     try {
       const channel = channels.find((item) => item.id === automation.channel_id);
       if (nextStatus === 'ativa' && channel && ['instagram', 'facebook_page', 'messenger'].includes(channel.channel_type)) {
-        const subscription = await base44.functions.invoke('ensureMetaWebhookSubscription', { channel_id: channel.id });
+        const subscription = await base44.functions.invoke('ensureMetaWebhookSubscription', {
+          channel_id: channel.id,
+          automation_type: automation.automation_type,
+        });
         if (subscription.data?.error || subscription.data?.success !== true) {
           throw new Error(subscription.data?.error || 'A Meta não confirmou a assinatura dos eventos deste canal.');
         }
