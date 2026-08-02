@@ -38,7 +38,8 @@ export default function ChannelDetail() {
       try {
         const ch = await base44.entities.Channel.get(channelId);
         const c = await base44.entities.Client.get(id);
-        setChannel(ch);
+        if (!ch || ch.client_id !== id) throw new Error('Canal não pertence a este cliente.');
+    setChannel(ch);
         setClient(c);
         if (ch && metaTypes.includes(ch.channel_type)) {
           setReviews([]);
