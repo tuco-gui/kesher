@@ -113,6 +113,7 @@ export default function AutomationEditor() {
   const [simulationText, setSimulationText] = useState('');
   const [simulationResult, setSimulationResult] = useState(null);
   const [restoredVersion, setRestoredVersion] = useState(null);
+  const [graphViewport, setGraphViewport] = useState({ x: 0, y: 0, zoom: 1 });
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState([]);
 
@@ -140,6 +141,7 @@ export default function AutomationEditor() {
         setChannel(nextChannel);
         setNodes(graph.nodes);
         setEdges(graph.edges);
+        setGraphViewport(graph.viewport || { x: 0, y: 0, zoom: 1 });
         setValidation(validateGraph(graph));
       } catch (error) {
         toast({
@@ -230,10 +232,14 @@ export default function AutomationEditor() {
   };
 
   const restoreVersion = (snapshot) => {
+    const confirmed = window.confirm('Restaurar esta versão no editor? Alterações ainda não salvas no canvas serão substituídas.');
+    if (!confirmed) return;
+
     const restoredGraph = restoreVisualBuilderVersion(snapshot);
     const restoredValidation = validateGraph(restoredGraph);
     setNodes(restoredGraph.nodes);
     setEdges(restoredGraph.edges);
+    setGraphViewport(restoredGraph.viewport || { x: 0, y: 0, zoom: 1 });
     setValidation(restoredValidation);
     setSelectedNodeId('');
     setSimulationResult(null);
@@ -252,7 +258,9 @@ export default function AutomationEditor() {
       const nextConfig = buildVisualDraftConfig(automation.config || {}, {
         nodes: result.graph.nodes,
         edges: result.graph.edges,
-        viewport: automation.config?.visual_builder?.viewport,
+        viewport: graphViewport,
+      }, {
+        restoredFromVersion: restoredVersion,
       });
 
       await base44.functions.invoke('manageClientResource', {
@@ -351,6 +359,8 @@ export default function AutomationEditor() {
               onConnect={onConnect}
               onNodeClick={(_, node) => setSelectedNodeId(node.id)}
               onPaneClick={() => setSelectedNodeId('')}
+              viewport={graphViewport}
+              onViewportChange={setGraphViewport}
               fitView
               minZoom={0.25}
               maxZoom={2}
