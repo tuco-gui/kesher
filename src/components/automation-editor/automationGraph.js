@@ -221,6 +221,14 @@ export function createLegacyGraph(automation = {}) {
   return sanitizeGraph({ nodes, edges, viewport: { x: 0, y: 0, zoom: 1 } });
 }
 
+export function restoreVisualBuilderVersion(snapshot = {}) {
+  return sanitizeGraph({
+    nodes: snapshot.nodes,
+    edges: snapshot.edges,
+    viewport: snapshot.viewport,
+  });
+}
+
 export function buildVisualDraftConfig(currentConfig = {}, graph = {}) {
   const validation = validateGraph(graph);
   const currentBuilder = currentConfig.visual_builder;
