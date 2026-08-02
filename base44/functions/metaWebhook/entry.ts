@@ -100,15 +100,19 @@ async function findAutomation(base44: any, channelId: string, eventType: string,
     channel_id: channelId,
     status: "ativa",
   });
-  const preferredType = eventType === "comment" ? "auto_reply_comment" : "dm_welcome";
-  const direct = (automations || []).find((item: any) => item.automation_type === preferredType);
-  if (direct) return direct;
-  return (automations || []).find((item: any) => {
+  const normalized = String(text || "").trim().toLowerCase();
+  const keywordMatch = (automations || []).find((item: any) => {
     if (item.automation_type !== "keyword_trigger") return false;
     const keywords = Array.isArray(item?.config?.keywords) ? item.config.keywords : [];
-    const normalized = String(text || "").toLowerCase();
-    return keywords.some((keyword: string) => normalized.includes(String(keyword).toLowerCase()));
+    return keywords.some((keyword: string) => {
+      const candidate = String(keyword || "").trim().toLowerCase();
+      return candidate && normalized.includes(candidate);
+    });
   });
+  if (keywordMatch) return keywordMatch;
+
+  const preferredType = eventType === "comment" ? "auto_reply_comment" : "dm_welcome";
+  return (automations || []).find((item: any) => item.automation_type === preferredType) || null;
 }
 
 function safePayload(value: any) {
@@ -120,6 +124,18 @@ function safePayload(value: any) {
 
 async function processComment(base44: any, channel: any, event: any, client: any) {
   const externalId = String(event.commentId);
+  const authorId = String(event.authorId || "");
+  const ownAccountIds = [
+    channel?.config?.external_account_id,
+    channel?.config?.instagram_user_id,
+    channel?.config?.page_id,
+  ].filter(Boolean).map(String);
+
+  // Nunca responder ao próprio perfil nem a respostas encadeadas. Isso impede loops.
+  if ((authorId && ownAccountIds.includes(authorId)) || event.parentId) {
+    return { ignored: true, reason: event.parentId ? "nested_reply" : "self_comment" };
+  }
+
   const existing = await base44.asServiceRole.entities.MetaComment.filter({
     channel_id: channel.id,
     external_comment_id: externalId,
@@ -276,7 +292,8 @@ function normalize(payload: any) {
         object: payload.object,
         accountId: String(entry.id || value.page_id || ""),
         commentId: String(commentId),
-        mediaId: String(value.media_id || value.post_id || value.parent_id || ""),
+        mediaId: String(value.media_id || value.post_id || ""),
+        parentId: String(value.parent_id || ""),
         authorId: String(value.from?.id || value.user_id || ""),
         authorName: value.from?.name || value.username || "",
         text: value.message || value.text || "",
