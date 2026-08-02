@@ -102,7 +102,7 @@ async function findAutomation(base44: any, channelId: string, eventType: string,
   });
   const executableAutomations = (automations || []).filter((item: any) => {
     const config = item?.config || {};
-    return config.execution_enabled !== false && config.editor_mode !== "visual_draft";
+    return config.execution_enabled === true && config.editor_mode === "published";
   });
 
   const normalized = String(text || "").trim().toLowerCase();
