@@ -18,8 +18,9 @@ function isAuthorized(user: any, clientId: string) {
 }
 
 async function graph(path: string, token: string, version: string) {
-  const separator = path.includes("?") ? "&" : "?";
-  const response = await fetch(`https://graph.facebook.com/${version}/${path}${separator}access_token=${encodeURIComponent(token)}`);
+  const response = await fetch(`https://graph.facebook.com/${version}/${path}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
   const payload = await response.json();
   if (!response.ok) {
     const error = new Error(payload?.error?.message || "A Meta não autorizou esta consulta.");
@@ -45,7 +46,16 @@ export default async function(req: Request) {
 
     const channel = await base44.asServiceRole.entities.Channel.get(channelId);
     if (!channel) return json({ error: "Canal não encontrado" }, 404);
-    if (!isAuthorized(user, channel.client_id)) return json({ error: "Sem permissão para este canal" }, 403);
+    const email = String(user.email || "").trim().toLowerCase();
+    const userRows = email
+      ? await base44.asServiceRole.entities.User.filter({ email }, "-created_date", 20)
+      : [];
+    const appUser = (userRows || []).find((row: any) => row.active !== false) || null;
+    const role = String(user.role || appUser?.account_role || "").toLowerCase();
+    const companyIds = Array.isArray(appUser?.company_ids) ? appUser.company_ids : [];
+    const permissions = appUser?.permissions || {};
+    const authorized = role === "admin" || role === "agency_owner" || companyIds.includes(channel.client_id) || permissions.all === true || permissions.manage_channels === true || permissions.edit_settings === true;
+    if (!authorized) return json({ error: "Sem permissão para este canal" }, 403);
     if (!["facebook_page", "instagram", "messenger"].includes(channel.channel_type)) {
       return json({ error: "Este relatório é exclusivo para canais Meta" }, 400);
     }
@@ -92,6 +102,7 @@ export default async function(req: Request) {
           reactions: Number(post?.reactions?.summary?.total_count || 0),
         })),
         notices: [],
+        period_label: "25 publicações mais recentes",
       });
     }
 
@@ -108,7 +119,7 @@ export default async function(req: Request) {
       const notices: string[] = [];
       try {
         const conversationPayload = await graph(
-          `${instagramId}/conversations?platform=instagram&fields=id,updated_time,message_count&limit=25`,
+          `${pageId}/conversations?platform=instagram&fields=id,updated_time,message_count&limit=25`,
           pageToken,
           version,
         );
@@ -135,6 +146,7 @@ export default async function(req: Request) {
           reactions: Number(item.like_count || 0),
         })),
         notices,
+        period_label: "totais do perfil e até 25 publicações/conversas recentes",
       });
     }
 
@@ -161,6 +173,7 @@ export default async function(req: Request) {
         messages: Number(item.message_count || 0),
       })),
       notices: [],
+      period_label: "até 25 conversas recentes",
     });
   } catch (error) {
     return json({
