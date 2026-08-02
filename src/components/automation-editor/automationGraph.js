@@ -38,7 +38,22 @@ function sanitizeNode(node, index) {
   };
 
   if (node.type === 'trigger') {
-    sanitizedData.trigger = ['comment', 'message'].includes(data.trigger) ? data.trigger : 'comment';
+    const allowedTriggers = [
+      'comment',
+      'message',
+      'comment_any',
+      'comment_specific',
+      'live_comment',
+      'dm_keyword',
+      'story_reply',
+      'default_reply',
+      'new_follower',
+    ];
+    sanitizedData.trigger = allowedTriggers.includes(data.trigger) ? data.trigger : 'comment_any';
+    sanitizedData.content_id = cleanText(data.content_id, 200);
+    sanitizedData.keywords = Array.isArray(data.keywords)
+      ? data.keywords.map((keyword) => cleanText(keyword, 80)).filter(Boolean).slice(0, 20)
+      : [];
   }
 
   if (node.type === 'condition') {
@@ -358,8 +373,27 @@ export function simulateGraph(graph = {}, input = {}) {
   const byId = new Map(nodes.map((node) => [node.id, node]));
   const trigger = nodes.find((node) => node.type === 'trigger');
 
-  if (!trigger || trigger.data.trigger !== input.eventType) {
+  const triggerEventMap = {
+    comment: 'comment',
+    comment_any: 'comment',
+    comment_specific: 'comment',
+    live_comment: 'comment',
+    message: 'message',
+    dm_keyword: 'message',
+    story_reply: 'message',
+    default_reply: 'message',
+    new_follower: 'message',
+  };
+  const expectedEventType = trigger ? triggerEventMap[trigger.data.trigger] : null;
+
+  if (!trigger || expectedEventType !== input.eventType) {
     return { matched: false, steps: [], preview: null, errors: [] };
+  }
+
+  if (trigger.data.keywords?.length) {
+    const normalizedText = String(input.text || '').toLowerCase();
+    const keywordMatched = trigger.data.keywords.some((keyword) => normalizedText.includes(String(keyword).toLowerCase()));
+    if (!keywordMatched) return { matched: false, steps: [trigger], preview: null, errors: [] };
   }
 
   const steps = [trigger];
@@ -401,7 +435,7 @@ export function simulateGraph(graph = {}, input = {}) {
 
 export function createDraftNode(type, index = 0) {
   const defaults = {
-    trigger: { label: 'Novo gatilho', trigger: 'comment' },
+    trigger: { label: 'Novo gatilho', trigger: 'comment_any', content_id: '', keywords: [] },
     condition: { label: 'Nova condição', match: 'contains', keywords: [] },
     message: { label: 'Nova mensagem', mode: 'template', text: '', tone: 'amigavel', delivery: 'message' },
     image: { label: 'Enviar imagem', url: '', caption: '' },
