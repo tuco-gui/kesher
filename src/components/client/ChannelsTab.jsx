@@ -262,14 +262,20 @@ export default function ChannelsTab({ clientId }) {
                   <div className="flex items-start gap-2 p-3 rounded-md bg-amber-50 border border-amber-200 text-amber-800 text-sm"><AlertCircle className="w-4 h-4 mt-0.5 shrink-0" /><span>Conecte a Meta primeiro na aba Integrações. Nenhum canal será criado sem uma conexão real.</span></div>
                 ) : loadingMetaAssets ? (
                   <div className="flex items-center gap-2 text-sm text-muted-foreground py-2"><Loader2 className="w-4 h-4 animate-spin" /> Carregando Páginas autorizadas...</div>
+                ) : metaAssets.length === 0 ? (
+                  <div className="flex items-start gap-2 p-3 rounded-md bg-amber-50 border border-amber-200 text-amber-800 text-sm">
+                    <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
+                    <span>Nenhuma Página ou conta Instagram profissional encontrada. Reautorize a conexão Meta na aba Integrações com as permissões corretas (Páginas e Instagram profissional).</span>
+                  </div>
                 ) : (
                   <>
                     <div>
-                      <Label>Página do Facebook</Label>
+                      <Label>{channelType === 'messenger' ? 'Página do Facebook (Messenger)' : 'Página do Facebook'}</Label>
                       <Select value={selectedMetaPageId} onValueChange={(value) => { setSelectedMetaPageId(value); setSelectedInstagramId(''); if (!channelName) setChannelName(metaAssets.find(p => p.page_id === value)?.page_name || ''); }}>
                         <SelectTrigger><SelectValue placeholder="Selecione uma Página" /></SelectTrigger>
                         <SelectContent>{metaAssets.map(p => <SelectItem key={p.page_id} value={p.page_id}>{p.page_name}</SelectItem>)}</SelectContent>
                       </Select>
+                      {channelType === 'messenger' && <p className="text-xs text-muted-foreground mt-1">O Messenger representa as mensagens recebidas pela Página do Facebook selecionada.</p>}
                     </div>
                     {channelType === 'instagram' && selectedMetaPageId && (
                       <div>

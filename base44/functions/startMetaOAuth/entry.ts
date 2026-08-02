@@ -36,7 +36,7 @@ export default async function(req: Request) {
     ].filter(Boolean);
     if (missingSecrets.length) return Response.json({ error: 'Integração Meta ainda não configurada no servidor', missing_secrets: missingSecrets }, { status: 503 });
     const graphVersion = Deno.env.get('META_GRAPH_VERSION') || 'v23.0';
-    const scopes = Deno.env.get('META_OAUTH_SCOPES') || 'pages_show_list,pages_read_engagement,pages_manage_metadata,instagram_basic,instagram_manage_comments,instagram_manage_messages';
+    const scopes = Deno.env.get('META_OAUTH_SCOPES') || 'pages_show_list,pages_read_engagement,pages_read_user_content,pages_manage_posts,pages_manage_engagement,pages_manage_metadata,pages_messaging,instagram_basic,instagram_manage_comments,instagram_manage_messages';
     const payload = JSON.stringify({ client_id, email, exp: Date.now() + 10 * 60 * 1000, nonce: crypto.randomUUID() });
     const state = base64Url(payload) + '.' + await signState(payload, stateSecret);
     const params = new URLSearchParams({ client_id: metaAppId, redirect_uri: redirectUri, state, response_type: 'code', scope: scopes });

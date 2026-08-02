@@ -111,6 +111,23 @@ function dispatch(action) {
 }
 
 function toast({ ...props }) {
+  // Deduplicate: skip if an identical open toast already exists
+  const duplicate = memoryState.toasts.find(
+    (t) =>
+      t.open !== false &&
+      t.title === props.title &&
+      t.description === props.description &&
+      t.variant === props.variant
+  );
+  if (duplicate) {
+    return {
+      id: duplicate.id,
+      dismiss: () => dispatch({ type: actionTypes.DISMISS_TOAST, toastId: duplicate.id }),
+      update: (p) =>
+        dispatch({ type: actionTypes.UPDATE_TOAST, toast: { ...p, id: duplicate.id } }),
+    };
+  }
+
   const id = genId();
 
   const update = (props) =>
@@ -161,4 +178,4 @@ function useToast() {
   };
 }
 
-export { useToast, toast }; 
+export { useToast, toast };

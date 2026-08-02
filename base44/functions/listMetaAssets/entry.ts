@@ -16,7 +16,7 @@ function isAuthorized(user, clientId) {
   return ids.includes(clientId);
 }
 
-Deno.serve(async (req) => {
+export default async function(req: Request) {
   try {
     const base44 = createClientFromRequest(req);
     const user = await base44.auth.me();
@@ -61,4 +61,4 @@ Deno.serve(async (req) => {
   } catch (error) {
     return json({ error: error?.message || "Erro interno" }, 500);
   }
-});
+}

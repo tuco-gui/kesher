@@ -16,7 +16,7 @@ function isAuthorized(user, clientId) {
   return ids.includes(clientId);
 }
 
-Deno.serve(async (req) => {
+export default async function(req: Request) {
   try {
     const base44 = createClientFromRequest(req);
     const user = await base44.auth.me();
@@ -61,19 +61,26 @@ Deno.serve(async (req) => {
       return json({ error: "A conta Instagram selecionada não está vinculada à Página escolhida" }, 400);
     }
 
+    const platform =
+      channelType === "instagram" ? "instagram" :
+      channelType === "messenger" ? "messenger" :
+      "facebook";
+    const externalAccountId =
+      channelType === "instagram" ? (linkedInstagram?.id || instagramId) : pageId;
+
     const displayName = channelType === "instagram"
-      ? (linkedInstagram.username ? `Instagram @${linkedInstagram.username}` : "Instagram")
+      ? (linkedInstagram?.username ? `Instagram @${linkedInstagram.username}` : "Instagram")
       : channelType === "messenger"
         ? `Messenger · ${page.name}`
         : page.name;
 
-    // Channel usa o modelo canônico do app: channel_type/channel_name e
-    // status em português. Não use type/name/connected (modelo legado).
     const existingRows = await base44.asServiceRole.entities.Channel.filter({
       client_id: clientId,
     });
     const existing = (existingRows || []).find((item) =>
-      item?.channel_type === channelType && item?.config?.page_id === pageId
+      item?.channel_type === channelType &&
+      (item?.config?.external_account_id === externalAccountId ||
+        (item?.config?.page_id === pageId && !item?.config?.external_account_id))
     );
 
     const data = {
@@ -84,10 +91,12 @@ Deno.serve(async (req) => {
       connected_at: new Date().toISOString().split("T")[0],
       config: {
         provider: "meta",
+        platform,
         page_id: pageId,
         page_name: page.name,
-        instagram_id: linkedInstagram?.id || null,
+        instagram_user_id: linkedInstagram?.id || null,
         instagram_username: linkedInstagram?.username || null,
+        external_account_id: externalAccountId,
       },
     };
 
@@ -95,8 +104,8 @@ Deno.serve(async (req) => {
       ? await base44.asServiceRole.entities.Channel.update(existing.id, data)
       : await base44.asServiceRole.entities.Channel.create(data);
 
-    return json({ channel });
+    return json({ success: true, channel });
   } catch (error) {
-    return json({ error: error?.message || "Erro interno" }, 500);
+    return json({ error: error?.message || "Erro interno ao conectar canal Meta" }, 500);
   }
-});
+}

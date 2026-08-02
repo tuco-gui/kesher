@@ -6,17 +6,21 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from '@/components/ui/dialog';
 import { ArrowLeft, Star, CheckCircle, Clock, TrendingUp, RefreshCw } from 'lucide-react';
 import StatCard from '@/components/business/StatCard';
 import RatingChart from '@/components/client/RatingChart';
 import ReviewsTable from '@/components/business/ReviewsTable';
+import MetaChannelView from '@/components/channel/MetaChannelView';
+import { useToast } from '@/components/ui/use-toast';
 
 const typeLabel = (t) => ({ google_business: 'Google Meu Negócio', instagram: 'Instagram', facebook_page: 'Facebook', messenger: 'Messenger', tiktok: 'TikTok', whatsapp: 'WhatsApp', youtube: 'YouTube' }[t] || t);
+const metaTypes = ['facebook_page', 'instagram', 'messenger'];
 
 export default function ChannelDetail() {
   const { id, channelId } = useParams();
   const navigate = useNavigate();
+  const { toast } = useToast();
   const [channel, setChannel] = useState(null);
   const [client, setClient] = useState(null);
   const [reviews, setReviews] = useState([]);
@@ -26,84 +30,95 @@ export default function ChannelDetail() {
   const [syncing, setSyncing] = useState(false);
   const [editingReview, setEditingReview] = useState(null);
   const [editingText, setEditingText] = useState('');
+  const [diagnostic, setDiagnostic] = useState(null);
+  const [confirmAction, setConfirmAction] = useState(null);
 
   useEffect(() => {
     (async () => {
       try {
-        const [ch, c, revs] = await Promise.all([
-          base44.entities.Channel.get(channelId),
-          base44.entities.Client.get(id),
-          base44.functions.invoke('getChannelReport', { client_id: id, channel_id: channelId }),
-        ]);
+        const ch = await base44.entities.Channel.get(channelId);
+        const c = await base44.entities.Client.get(id);
         setChannel(ch);
         setClient(c);
-        setReviews(revs.data?.reviews || []);
+        if (ch && metaTypes.includes(ch.channel_type)) {
+          setReviews([]);
+        } else {
+          const revs = await base44.functions.invoke('getChannelReport', { client_id: id, channel_id: channelId });
+          setReviews(revs.data?.reviews || []);
+        }
       } catch (e) { console.error(e); }
       setLoading(false);
     })();
   }, [id, channelId]);
-
-  const testZernio = async () => {
-    setSyncing(true);
-    try {
-      const result = await base44.functions.invoke('syncGoogleReviews', { channel_id: channelId, client_id: id, dry_run: true });
-      const data = result.data || {};
-      alert('Diagnóstico somente leitura da Zernia:\n\n'
-        + 'Total informado: ' + (data.reported_total ?? 'não informado') + '\n'
-        + 'Avaliações retornadas: ' + (data.fetched || 0) + '\n'
-        + 'IDs únicos: ' + (data.unique_ids || 0) + '\n'
-        + 'Duplicadas na resposta: ' + (data.duplicate_ids || 0) + '\n'
-        + 'Páginas consultadas: ' + (data.pages || 0) + '\n'
-        + 'Mais antiga: ' + (data.oldest_review ? new Date(data.oldest_review).toLocaleDateString('pt-BR') : 'não informado') + '\n'
-        + 'Mais recente: ' + (data.newest_review ? new Date(data.newest_review).toLocaleDateString('pt-BR') : 'não informado'));
-    } catch (e) {
-      console.error(e);
-      alert(e?.response?.data?.error || e?.data?.error || e.message || 'Falha no diagnóstico da Zernio.');
-    } finally {
-      setSyncing(false);
-    }
-  };
 
   const refreshReport = async () => {
     const refreshed = await base44.functions.invoke('getChannelReport', { client_id: id, channel_id: channelId });
     setReviews(refreshed.data?.reviews || []);
   };
 
+  const testZernio = async () => {
+    setSyncing(true);
+    try {
+      const result = await base44.functions.invoke('syncGoogleReviews', { channel_id: channelId, client_id: id, dry_run: true });
+      const data = result.data || {};
+      if (data.error) {
+        toast({ title: 'Erro no diagnóstico', description: data.error, variant: 'destructive' });
+      } else {
+        setDiagnostic(data);
+      }
+    } catch (e) {
+      toast({ title: 'Erro no diagnóstico', description: e?.response?.data?.error || e?.data?.error || e.message || 'Falha no diagnóstico da Zernio.', variant: 'destructive' });
+    } finally {
+      setSyncing(false);
+    }
+  };
+
   const generateResponse = async (review) => {
     try {
       const result = await base44.functions.invoke('generateReviewDraft', {
-        client_id: id,
-        channel_id: channelId,
+        client_id: id, channel_id: channelId,
         google_review_id: review.google_review_id,
-        rating: review.rating,
-        reviewer_name: review.reviewer_name,
-        comment: review.comment,
+        rating: review.rating, reviewer_name: review.reviewer_name, comment: review.comment,
       });
       if (result.data?.success) {
         setReviews(current => current.map(item => item.id === review.id
           ? { ...item, generated_response: result.data.response, response_status: 'generated', base44_review_id: result.data.review_id }
           : item));
-        alert('Resposta gerada. Revise o texto antes de publicar.\\n\\n' + result.data.response);
-      } else alert(result.data?.error || 'Não foi possível gerar a resposta.');
-    } catch (e) { alert(e?.response?.data?.error || e?.data?.error || e.message || 'Falha ao gerar resposta.'); }
+        toast({ title: 'Resposta gerada', description: 'Revise o texto na tabela abaixo antes de publicar.' });
+      } else {
+        toast({ title: 'Erro ao gerar resposta', description: result.data?.error || 'Não foi possível gerar a resposta.', variant: 'destructive' });
+      }
+    } catch (e) {
+      toast({ title: 'Erro ao gerar resposta', description: e?.response?.data?.error || e?.data?.error || e.message || 'Falha ao gerar resposta.', variant: 'destructive' });
+    }
   };
 
-  const excludeReview = async (review) => {
-    if (!window.confirm('Bloquear esta avaliação na automação? A resposta atual será preservada.')) return;
-    try {
-      const result = await base44.functions.invoke('excludeReview', { review_id: review.base44_review_id || review.id, confirm: true });
-      if (result.data?.success) { await refreshReport(); }
-      else alert(result.data?.error || 'Não foi possível bloquear a avaliação.');
-    } catch (e) { alert(e?.response?.data?.error || e?.data?.error || e.message || 'Falha ao excluir avaliação.'); }
+  const excludeReview = (review) => {
+    setConfirmAction({
+      title: 'Bloquear avaliação',
+      description: 'Bloquear esta avaliação na automação? A resposta atual será preservada.',
+      onConfirm: async () => {
+        try {
+          const result = await base44.functions.invoke('excludeReview', { review_id: review.base44_review_id || review.id, confirm: true });
+          if (result.data?.success) { await refreshReport(); toast({ title: 'Avaliação bloqueada', description: 'A avaliação foi excluída da automação.' }); }
+          else toast({ title: 'Erro', description: result.data?.error || 'Não foi possível bloquear a avaliação.', variant: 'destructive' });
+        } catch (e) { toast({ title: 'Erro', description: e?.response?.data?.error || e.message || 'Falha ao excluir avaliação.', variant: 'destructive' }); }
+      },
+    });
   };
 
-  const deleteResponse = async (review) => {
-    if (!window.confirm('Excluir somente a resposta desta avaliação? A avaliação continuará cadastrada.')) return;
-    try {
-      const result = await base44.functions.invoke('deleteReviewResponse', { review_id: review.base44_review_id || review.id, confirm: true });
-      if (result.data?.success) { await refreshReport(); }
-      else alert(result.data?.error || 'Não foi possível excluir a resposta.');
-    } catch (e) { alert(e?.response?.data?.error || e?.data?.error || e.message || 'Falha ao excluir resposta.'); }
+  const deleteResponse = (review) => {
+    setConfirmAction({
+      title: 'Excluir resposta',
+      description: 'Excluir somente a resposta desta avaliação? A avaliação continuará cadastrada.',
+      onConfirm: async () => {
+        try {
+          const result = await base44.functions.invoke('deleteReviewResponse', { review_id: review.base44_review_id || review.id, confirm: true });
+          if (result.data?.success) { await refreshReport(); toast({ title: 'Resposta excluída', description: 'A resposta foi removida com sucesso.' }); }
+          else toast({ title: 'Erro', description: result.data?.error || 'Não foi possível excluir a resposta.', variant: 'destructive' });
+        } catch (e) { toast({ title: 'Erro', description: e?.response?.data?.error || e.message || 'Falha ao excluir resposta.', variant: 'destructive' }); }
+      },
+    });
   };
 
   const editResponse = (review) => {
@@ -120,23 +135,35 @@ export default function ChannelDetail() {
         confirm_publish: true,
         edit_existing: true,
       });
-      if (result.data?.success) { setEditingReview(null); await refreshReport(); }
-      else alert(result.data?.error || 'Não foi possível editar a resposta.');
-    } catch (e) { alert(e?.response?.data?.error || e?.data?.error || e.message || 'Falha ao editar resposta.'); }
+      if (result.data?.success) {
+        setEditingReview(null);
+        await refreshReport();
+        toast({ title: 'Resposta editada', description: 'A resposta foi atualizada e publicada no Google.' });
+      } else {
+        toast({ title: 'Erro', description: result.data?.error || 'Não foi possível editar a resposta.', variant: 'destructive' });
+      }
+    } catch (e) {
+      toast({ title: 'Erro', description: e?.response?.data?.error || e?.data?.error || e.message || 'Falha ao editar resposta.', variant: 'destructive' });
+    }
   };
 
-  const publishResponse = async (review) => {
+  const publishResponse = (review) => {
     if (!review.generated_response) return;
-    if (!window.confirm('Publicar esta única resposta no Google?')) return;
-    try {
-      const result = await base44.functions.invoke('postGoogleReviewReply', {
-        review_id: review.base44_review_id || review.id,
-        comment: review.generated_response,
-        confirm_publish: true,
-      });
-      if (result.data?.success) { alert('Resposta publicada com sucesso no Google.'); await refreshReport(); }
-      else alert(result.data?.error || 'Não foi possível publicar a resposta.');
-    } catch (e) { alert(e?.response?.data?.error || e?.data?.error || e.message || 'Falha ao publicar resposta.'); }
+    setConfirmAction({
+      title: 'Publicar resposta',
+      description: 'Publicar esta resposta no Google? A ação não pode ser desfeita.',
+      onConfirm: async () => {
+        try {
+          const result = await base44.functions.invoke('postGoogleReviewReply', {
+            review_id: review.base44_review_id || review.id,
+            comment: review.generated_response,
+            confirm_publish: true,
+          });
+          if (result.data?.success) { await refreshReport(); toast({ title: 'Resposta publicada', description: 'A resposta foi publicada com sucesso no Google.' }); }
+          else toast({ title: 'Erro', description: result.data?.error || 'Não foi possível publicar a resposta.', variant: 'destructive' });
+        } catch (e) { toast({ title: 'Erro', description: e?.response?.data?.error || e?.data?.error || e.message || 'Falha ao publicar resposta.', variant: 'destructive' }); }
+      },
+    });
   };
 
   const syncReviews = async () => {
@@ -148,14 +175,14 @@ export default function ChannelDetail() {
       setReviews(refreshed.data?.reviews || []);
       window.dispatchEvent(new CustomEvent('reviewflow:reviews-synced'));
       const supabaseInfo = data.reviewflow_sync?.status === 'synced'
-        ? ` Supabase: ${data.reviewflow_sync.created || 0} novas e ${data.reviewflow_sync.updated || 0} atualizadas.${data.reviewflow_sync.failed ? ` Falhas: ${data.reviewflow_sync.failed}. ${data.reviewflow_sync.error || ''}` : ''}`
-        : data.reviewflow_sync?.status === 'skipped'
-          ? ` Supabase não sincronizado: ${data.reviewflow_sync.error || 'vínculo pendente'}.`
-          : '';
-      alert(`Sincronização concluída: ${data.fetched || 0} importadas de ${data.reported_total || data.fetched || 0} informadas pela Zernio, ${data.created || 0} novas e ${data.updated || 0} atualizadas.${supabaseInfo}`);
+        ? ` Supabase: ${data.reviewflow_sync.created || 0} novas e ${data.reviewflow_sync.updated || 0} atualizadas.`
+        : '';
+      toast({
+        title: 'Sincronização concluída',
+        description: `${data.fetched || 0} importadas de ${data.reported_total || data.fetched || 0} informadas, ${data.created || 0} novas e ${data.updated || 0} atualizadas.${supabaseInfo}`,
+      });
     } catch (e) {
-      console.error(e);
-      alert(e?.response?.data?.error || e?.data?.error || e.message || 'Falha ao sincronizar avaliações.');
+      toast({ title: 'Erro na sincronização', description: e?.response?.data?.error || e?.data?.error || e.message || 'Falha ao sincronizar avaliações.', variant: 'destructive' });
     } finally {
       setSyncing(false);
     }
@@ -177,6 +204,10 @@ export default function ChannelDetail() {
 
   if (loading) return <div className="py-12 text-center text-muted-foreground">Carregando...</div>;
   if (!channel) return <div className="py-12 text-center text-muted-foreground">Canal não encontrado.</div>;
+
+  if (metaTypes.includes(channel.channel_type)) {
+    return <MetaChannelView channel={channel} client={client} onBack={() => navigate(`/client/${id}`)} />;
+  }
 
   return (
     <div>
@@ -218,6 +249,32 @@ export default function ChannelDetail() {
           <DialogHeader><DialogTitle>Editar resposta publicada</DialogTitle></DialogHeader>
           <div className="py-4"><Label htmlFor="edited-response">Texto da resposta</Label><Textarea id="edited-response" value={editingText} onChange={e => setEditingText(e.target.value)} className="mt-2 min-h-32" /></div>
           <DialogFooter><Button variant="outline" onClick={() => setEditingReview(null)}>Cancelar</Button><Button onClick={saveEditedResponse} disabled={!editingText.trim()}>Salvar e publicar</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!diagnostic} onOpenChange={(open) => !open && setDiagnostic(null)}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>Diagnóstico Zernio</DialogTitle><DialogDescription>Resultado da consulta somente leitura à API da Zernio.</DialogDescription></DialogHeader>
+          <div className="py-4 space-y-2 text-sm">
+            <div className="flex justify-between"><span className="text-muted-foreground">Total informado:</span><span className="font-medium">{diagnostic?.reported_total ?? 'não informado'}</span></div>
+            <div className="flex justify-between"><span className="text-muted-foreground">Avaliações retornadas:</span><span className="font-medium">{diagnostic?.fetched || 0}</span></div>
+            <div className="flex justify-between"><span className="text-muted-foreground">IDs únicos:</span><span className="font-medium">{diagnostic?.unique_ids || 0}</span></div>
+            <div className="flex justify-between"><span className="text-muted-foreground">Duplicadas na resposta:</span><span className="font-medium">{diagnostic?.duplicate_ids || 0}</span></div>
+            <div className="flex justify-between"><span className="text-muted-foreground">Páginas consultadas:</span><span className="font-medium">{diagnostic?.pages || 0}</span></div>
+            <div className="flex justify-between"><span className="text-muted-foreground">Mais antiga:</span><span className="font-medium">{diagnostic?.oldest_review ? new Date(diagnostic.oldest_review).toLocaleDateString('pt-BR') : 'não informado'}</span></div>
+            <div className="flex justify-between"><span className="text-muted-foreground">Mais recente:</span><span className="font-medium">{diagnostic?.newest_review ? new Date(diagnostic.newest_review).toLocaleDateString('pt-BR') : 'não informado'}</span></div>
+          </div>
+          <DialogFooter><Button onClick={() => setDiagnostic(null)}>Fechar</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!confirmAction} onOpenChange={(open) => !open && setConfirmAction(null)}>
+        <DialogContent>
+          <DialogHeader><DialogTitle>{confirmAction?.title}</DialogTitle><DialogDescription>{confirmAction?.description}</DialogDescription></DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setConfirmAction(null)}>Cancelar</Button>
+            <Button onClick={() => { const fn = confirmAction?.onConfirm; setConfirmAction(null); if (fn) fn(); }}>Confirmar</Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>

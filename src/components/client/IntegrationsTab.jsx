@@ -88,11 +88,11 @@ export default function IntegrationsTab({ clientId }) {
       if (!data || data.source !== 'kesher-meta-oauth' || data.clientId !== clientId) return;
       setDialogOpen(false);
       if (data.status === 'connected') {
-        toast({ title: 'Meta conectada', description: 'A conexão foi concluída com sucesso.' });
+        toast({ title: 'Meta conectada', description: data.message || 'A conexão foi concluída com sucesso.' });
       } else if (data.status === 'cancelled') {
-        toast({ title: 'Conexão cancelada', description: 'A autorização da Meta não foi concluída.' });
+        toast({ title: 'Conexão cancelada', description: data.message || 'A autorização da Meta não foi concluída.' });
       } else {
-        toast({ title: 'Erro na conexão Meta', description: 'Não foi possível concluir a conexão. Tente novamente.', variant: 'destructive' });
+        toast({ title: 'Erro na conexão Meta', description: data.message || 'Não foi possível concluir a conexão. Tente novamente.', variant: 'destructive' });
       }
       load();
     };
