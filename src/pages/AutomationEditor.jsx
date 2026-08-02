@@ -13,7 +13,7 @@ import {
   useNodesState,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { ArrowLeft, Bot, CheckCircle2, CircleStop, GitBranch, MessageSquare, Plus, Save, ShieldAlert, Trash2, Zap } from 'lucide-react';
+import { ArrowLeft, Bot, CheckCircle2, CircleStop, FlaskConical, GitBranch, MessageSquare, Plus, Save, ShieldAlert, Trash2, Zap } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -26,6 +26,7 @@ import {
   buildVisualDraftConfig,
   createDraftNode,
   createLegacyGraph,
+  simulateGraph,
   validateGraph,
 } from '@/components/automation-editor/automationGraph';
 
@@ -107,6 +108,9 @@ export default function AutomationEditor() {
   const [saving, setSaving] = useState(false);
   const [selectedNodeId, setSelectedNodeId] = useState('');
   const [validation, setValidation] = useState({ valid: false, errors: [] });
+  const [simulationEvent, setSimulationEvent] = useState('comment');
+  const [simulationText, setSimulationText] = useState('');
+  const [simulationResult, setSimulationResult] = useState(null);
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState([]);
 
@@ -206,6 +210,14 @@ export default function AutomationEditor() {
       variant: result.valid ? undefined : 'destructive',
     });
     return result;
+  };
+
+  const runSimulation = () => {
+    const result = simulateGraph({ nodes, edges }, {
+      eventType: simulationEvent,
+      text: simulationText,
+    });
+    setSimulationResult(result);
   };
 
   const saveDraft = async () => {
@@ -450,6 +462,58 @@ export default function AutomationEditor() {
                 <ul className="mt-3 space-y-2 text-sm text-zinc-600">
                   {validation.errors.slice(0, 5).map((error) => <li key={error}>• {error}</li>)}
                 </ul>
+              )}
+            </Card>
+
+            <Card className="p-4">
+              <div className="flex items-center gap-2">
+                <FlaskConical className="h-5 w-5 text-[#C4191F]" />
+                <h2 className="font-heading text-sm font-bold">Simular sem enviar</h2>
+              </div>
+              <div className="mt-4 space-y-3">
+                <div>
+                  <Label>Evento de teste</Label>
+                  <Select value={simulationEvent} onValueChange={setSimulationEvent}>
+                    <SelectTrigger><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="comment">Comentário</SelectItem>
+                      <SelectItem value="message">Mensagem/Direct</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div>
+                  <Label>Texto recebido</Label>
+                  <Textarea
+                    value={simulationText}
+                    onChange={(event) => setSimulationText(event.target.value)}
+                    rows={3}
+                    maxLength={1200}
+                    placeholder="Ex.: Quero receber o catálogo"
+                  />
+                </div>
+                <Button variant="outline" className="w-full" onClick={runSimulation}>
+                  <FlaskConical className="mr-2 h-4 w-4" /> Rodar simulação local
+                </Button>
+              </div>
+
+              {simulationResult && (
+                <div className={`mt-4 rounded-lg border px-3 py-3 text-sm ${
+                  simulationResult.matched
+                    ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                    : 'border-zinc-200 bg-zinc-50 text-zinc-700'
+                }`}>
+                  <p className="font-semibold">{simulationResult.matched ? 'O fluxo responderia' : 'O fluxo não responderia'}</p>
+                  <p className="mt-1 text-xs">
+                    Etapas percorridas: {simulationResult.steps.map((step) => step.data.label).join(' → ') || 'nenhuma'}
+                  </p>
+                  {simulationResult.preview && (
+                    <div className="mt-3 rounded-md bg-white/80 p-2 text-xs">
+                      <p><strong>Entrega:</strong> {simulationResult.preview.delivery}</p>
+                      <p><strong>Modo:</strong> {simulationResult.preview.mode === 'ai' ? 'IA' : 'Template'}</p>
+                      {simulationResult.preview.text && <p className="mt-1"><strong>Prévia:</strong> {simulationResult.preview.text}</p>}
+                    </div>
+                  )}
+                </div>
               )}
             </Card>
           </div>
