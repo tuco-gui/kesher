@@ -223,12 +223,40 @@ export function createLegacyGraph(automation = {}) {
 
 export function buildVisualDraftConfig(currentConfig = {}, graph = {}) {
   const validation = validateGraph(graph);
+  const currentBuilder = currentConfig.visual_builder;
+  const existingVersions = Array.isArray(currentConfig.visual_builder_versions)
+    ? currentConfig.visual_builder_versions
+    : [];
+  const currentVersionNumber = Number(currentBuilder?.version_number || 0);
+  const previousSnapshot = currentBuilder?.nodes?.length
+    ? {
+        schema_version: 1,
+        version_number: currentVersionNumber || 1,
+        nodes: sanitizeGraph(currentBuilder).nodes,
+        edges: sanitizeGraph(currentBuilder).edges,
+        viewport: sanitizeGraph(currentBuilder).viewport,
+        validation: {
+          valid: Boolean(currentBuilder.validation?.valid),
+          errors: Array.isArray(currentBuilder.validation?.errors)
+            ? [...currentBuilder.validation.errors].slice(0, 20)
+            : [],
+        },
+        saved_at: currentBuilder.updated_at || new Date().toISOString(),
+      }
+    : null;
+
+  const visualBuilderVersions = previousSnapshot
+    ? [...existingVersions, previousSnapshot].slice(-5)
+    : [...existingVersions].slice(-5);
+
   return {
     ...currentConfig,
     execution_enabled: false,
     editor_mode: 'visual_draft',
+    visual_builder_versions: visualBuilderVersions,
     visual_builder: {
       schema_version: 1,
+      version_number: currentVersionNumber + 1,
       ...validation.graph,
       updated_at: new Date().toISOString(),
       validation: {
