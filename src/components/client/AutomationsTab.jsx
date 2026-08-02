@@ -333,10 +333,10 @@ export default function AutomationsTab({ clientId, channels = [] }) {
               <>
                 <div>
                   <Label>Modo de resposta</Label>
-                  <Select value={mode} onValueChange={setMode}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="manual">Templates revisados</SelectItem><SelectItem value="ia">Rascunho com IA</SelectItem></SelectContent></Select>
+                  <Select value={mode} onValueChange={setMode}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="manual">Resposta predefinida automática</SelectItem><SelectItem value="ia">Resposta automática com IA</SelectItem></SelectContent></Select>
                 </div>
                 {mode === 'ia' && (
-                  <div><Label>Tom</Label><Select value={tone} onValueChange={setTone}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{toneOptions.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectContent></Select></div>
+                  <div><Label>Tom da resposta gerada</Label><Select value={tone} onValueChange={setTone}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{toneOptions.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectContent></Select><p className="mt-1 text-xs text-muted-foreground">A IA criará a resposta no momento do comentário ou da mensagem. Nenhum template é necessário.</p></div>
                 )}
                 {autoType === 'keyword_trigger' && <div><Label>Palavras-chave</Label><Input value={keywords} onChange={(event) => setKeywords(event.target.value)} placeholder="preço, orçamento, catálogo" /><p className="mt-1 text-xs text-muted-foreground">Separe palavras ou frases por vírgula.</p></div>}
                 {mode === 'manual' && <div>
