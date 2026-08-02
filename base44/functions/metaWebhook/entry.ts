@@ -100,8 +100,13 @@ async function findAutomation(base44: any, channelId: string, eventType: string,
     channel_id: channelId,
     status: "ativa",
   });
+  const executableAutomations = (automations || []).filter((item: any) => {
+    const config = item?.config || {};
+    return config.execution_enabled !== false && config.editor_mode !== "visual_draft";
+  });
+
   const normalized = String(text || "").trim().toLowerCase();
-  const keywordMatch = (automations || []).find((item: any) => {
+  const keywordMatch = executableAutomations.find((item: any) => {
     if (item.automation_type !== "keyword_trigger") return false;
     const triggerEvent = String(item?.config?.trigger_event || "comment");
     if (triggerEvent !== eventType) return false;
@@ -114,7 +119,7 @@ async function findAutomation(base44: any, channelId: string, eventType: string,
   if (keywordMatch) return keywordMatch;
 
   const preferredType = eventType === "comment" ? "auto_reply_comment" : "dm_welcome";
-  return (automations || []).find((item: any) => item.automation_type === preferredType) || null;
+  return executableAutomations.find((item: any) => item.automation_type === preferredType) || null;
 }
 
 function safePayload(value: any) {
