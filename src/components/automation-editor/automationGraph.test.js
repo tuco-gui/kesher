@@ -1,0 +1,74 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  createLegacyGraph,
+  sanitizeGraph,
+  validateGraph,
+  buildVisualDraftConfig,
+} from './automationGraph.js';
+
+test('converts a keyword automation into a safe paused draft graph', () => {
+  const graph = createLegacyGraph({
+    automation_type: 'keyword_trigger',
+    config: {
+      keywords: ['preço', 'orçamento'],
+      message_templates: ['Vou enviar os detalhes no Direct.'],
+    },
+  });
+
+  assert.equal(graph.nodes.filter((node) => node.type === 'trigger').length, 1);
+  assert.equal(graph.nodes.some((node) => node.type === 'condition'), true);
+  assert.equal(graph.nodes.some((node) => node.type === 'message'), true);
+  assert.equal(validateGraph(graph).valid, true);
+});
+
+test('sanitizes oversized and unsupported graph data without mutating input', () => {
+  const input = {
+    nodes: [
+      { id: 'trigger-1', type: 'trigger', position: { x: 0, y: 0 }, data: { label: '<script>alert(1)</script>' } },
+      { id: 'http-1', type: 'http', position: { x: 10, y: 10 }, data: { url: 'https://example.com' } },
+    ],
+    edges: [{ id: 'e1', source: 'trigger-1', target: 'http-1' }],
+  };
+
+  const sanitized = sanitizeGraph(input);
+
+  assert.equal(input.nodes.length, 2);
+  assert.equal(sanitized.nodes.length, 1);
+  assert.equal(sanitized.nodes[0].data.label.includes('<'), false);
+  assert.equal(sanitized.edges.length, 0);
+});
+
+test('preserves legacy config and disables execution when saving visual draft', () => {
+  const legacyConfig = {
+    mode: 'ia',
+    response_tone: 'amigavel',
+    keywords: ['catálogo'],
+  };
+  const graph = createLegacyGraph({ automation_type: 'keyword_trigger', config: legacyConfig });
+  const nextConfig = buildVisualDraftConfig(legacyConfig, graph);
+
+  assert.deepEqual(legacyConfig, {
+    mode: 'ia',
+    response_tone: 'amigavel',
+    keywords: ['catálogo'],
+  });
+  assert.equal(nextConfig.mode, 'ia');
+  assert.equal(nextConfig.execution_enabled, false);
+  assert.equal(nextConfig.editor_mode, 'visual_draft');
+  assert.equal(nextConfig.visual_builder.schema_version, 1);
+});
+
+test('rejects graphs with orphan nodes or no stop path', () => {
+  const validation = validateGraph({
+    nodes: [
+      { id: 'trigger-1', type: 'trigger', position: { x: 0, y: 0 }, data: { label: 'Comentário recebido' } },
+      { id: 'message-1', type: 'message', position: { x: 200, y: 0 }, data: { label: 'Resposta', text: 'Olá' } },
+      { id: 'orphan-1', type: 'condition', position: { x: 400, y: 0 }, data: { label: 'Órfão', keywords: ['x'] } },
+    ],
+    edges: [{ id: 'e1', source: 'trigger-1', target: 'message-1' }],
+  });
+
+  assert.equal(validation.valid, false);
+  assert.equal(validation.errors.length > 0, true);
+});
