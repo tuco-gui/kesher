@@ -27,7 +27,7 @@ const channelDefinitions = {
     types: [
       { value: 'auto_reply_comment', label: 'Responder comentários' },
       { value: 'dm_welcome', label: 'Responder mensagens do Direct' },
-      { value: 'keyword_trigger', label: 'Responder comentário por palavra-chave' },
+      { value: 'keyword_trigger', label: 'Enviar Direct por palavra-chave no comentário' },
     ],
   },
   facebook_page: {
