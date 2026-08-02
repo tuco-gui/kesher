@@ -1,0 +1,256 @@
+const ALLOWED_NODE_TYPES = new Set(['trigger', 'condition', 'message', 'stop']);
+const MAX_NODES = 30;
+const MAX_EDGES = 40;
+const MAX_TEXT_LENGTH = 1200;
+
+function cleanText(value, maxLength = MAX_TEXT_LENGTH) {
+  return String(value || '')
+    .replace(/[<>]/g, '')
+    .trim()
+    .slice(0, maxLength);
+}
+
+function nodeId(type, index) {
+  return `${type}-${index + 1}`;
+}
+
+function edgeId(source, target, index) {
+  return `edge-${index + 1}-${source}-${target}`;
+}
+
+function normalizePosition(position, index) {
+  return {
+    x: Number.isFinite(position?.x) ? position.x : 80 + (index % 3) * 280,
+    y: Number.isFinite(position?.y) ? position.y : 80 + Math.floor(index / 3) * 180,
+  };
+}
+
+function sanitizeNode(node, index) {
+  if (!node?.id || !ALLOWED_NODE_TYPES.has(node.type)) return null;
+
+  const data = node.data || {};
+  const sanitizedData = {
+    label: cleanText(data.label, 120) || 'Etapa sem título',
+  };
+
+  if (node.type === 'trigger') {
+    sanitizedData.trigger = ['comment', 'message'].includes(data.trigger) ? data.trigger : 'comment';
+  }
+
+  if (node.type === 'condition') {
+    sanitizedData.match = ['exact', 'contains', 'startsWith'].includes(data.match)
+      ? data.match
+      : 'contains';
+    sanitizedData.keywords = Array.isArray(data.keywords)
+      ? data.keywords.map((keyword) => cleanText(keyword, 80)).filter(Boolean).slice(0, 20)
+      : [];
+  }
+
+  if (node.type === 'message') {
+    sanitizedData.mode = data.mode === 'ai' ? 'ai' : 'template';
+    sanitizedData.text = cleanText(data.text);
+    sanitizedData.tone = cleanText(data.tone, 40) || 'amigavel';
+    sanitizedData.delivery = ['public_reply', 'private_reply', 'message'].includes(data.delivery)
+      ? data.delivery
+      : 'message';
+  }
+
+  return {
+    id: cleanText(node.id, 80),
+    type: node.type,
+    position: normalizePosition(node.position, index),
+    data: sanitizedData,
+  };
+}
+
+export function sanitizeGraph(graph = {}) {
+  const nodes = (Array.isArray(graph.nodes) ? graph.nodes : [])
+    .slice(0, MAX_NODES)
+    .map(sanitizeNode)
+    .filter(Boolean);
+
+  const nodeIds = new Set(nodes.map((node) => node.id));
+  const seenEdges = new Set();
+
+  const edges = (Array.isArray(graph.edges) ? graph.edges : [])
+    .slice(0, MAX_EDGES)
+    .map((edge, index) => {
+      const source = cleanText(edge?.source, 80);
+      const target = cleanText(edge?.target, 80);
+      if (!source || !target || source === target || !nodeIds.has(source) || !nodeIds.has(target)) return null;
+
+      const key = `${source}:${target}:${cleanText(edge?.sourceHandle, 40)}`;
+      if (seenEdges.has(key)) return null;
+      seenEdges.add(key);
+
+      return {
+        id: cleanText(edge?.id, 120) || edgeId(source, target, index),
+        source,
+        target,
+        sourceHandle: cleanText(edge?.sourceHandle, 40) || undefined,
+        label: cleanText(edge?.label, 80) || undefined,
+      };
+    })
+    .filter(Boolean);
+
+  return {
+    nodes,
+    edges,
+    viewport: {
+      x: Number.isFinite(graph.viewport?.x) ? graph.viewport.x : 0,
+      y: Number.isFinite(graph.viewport?.y) ? graph.viewport.y : 0,
+      zoom: Number.isFinite(graph.viewport?.zoom) ? Math.min(2, Math.max(0.25, graph.viewport.zoom)) : 1,
+    },
+  };
+}
+
+function reachableNodeIds(nodes, edges, triggerId) {
+  const reachable = new Set([triggerId]);
+  let changed = true;
+
+  while (changed) {
+    changed = false;
+    for (const edge of edges) {
+      if (reachable.has(edge.source) && !reachable.has(edge.target)) {
+        reachable.add(edge.target);
+        changed = true;
+      }
+    }
+  }
+
+  return reachable;
+}
+
+export function validateGraph(graph = {}) {
+  const sanitized = sanitizeGraph(graph);
+  const errors = [];
+  const triggers = sanitized.nodes.filter((node) => node.type === 'trigger');
+
+  if (triggers.length !== 1) errors.push('O fluxo precisa ter exatamente um gatilho.');
+  if (!sanitized.nodes.some((node) => node.type === 'stop')) errors.push('Adicione uma etapa de encerramento.');
+
+  const incomingTargets = new Set(sanitized.edges.map((edge) => edge.target));
+  if (triggers[0] && incomingTargets.has(triggers[0].id)) errors.push('O gatilho não pode receber conexões.');
+
+  for (const node of sanitized.nodes) {
+    if (node.type === 'condition' && !node.data.keywords?.length) {
+      errors.push(`A condição “${node.data.label}” precisa de palavra-chave.`);
+    }
+    if (node.type === 'message' && node.data.mode !== 'ai' && !node.data.text) {
+      errors.push(`A mensagem “${node.data.label}” precisa de texto ou modo IA.`);
+    }
+  }
+
+  if (triggers[0]) {
+    const reachable = reachableNodeIds(sanitized.nodes, sanitized.edges, triggers[0].id);
+    const unreachable = sanitized.nodes.filter((node) => !reachable.has(node.id));
+    if (unreachable.length) errors.push('Existem etapas desconectadas do gatilho.');
+    if (!sanitized.nodes.some((node) => node.type === 'stop' && reachable.has(node.id))) {
+      errors.push('O gatilho precisa possuir um caminho até o encerramento.');
+    }
+  }
+
+  return { valid: errors.length === 0, errors, graph: sanitized };
+}
+
+export function createLegacyGraph(automation = {}) {
+  const config = automation.config || {};
+  if (config.visual_builder?.nodes?.length) return sanitizeGraph(config.visual_builder);
+
+  const isMessageTrigger = automation.automation_type === 'dm_welcome'
+    || (automation.automation_type === 'keyword_trigger' && config.trigger_event === 'message');
+  const hasKeywords = automation.automation_type === 'keyword_trigger';
+  const trigger = {
+    id: nodeId('trigger', 0),
+    type: 'trigger',
+    position: { x: 80, y: 180 },
+    data: {
+      label: isMessageTrigger ? 'Mensagem recebida' : 'Comentário recebido',
+      trigger: isMessageTrigger ? 'message' : 'comment',
+    },
+  };
+
+  const nodes = [trigger];
+  const edges = [];
+  let previousId = trigger.id;
+
+  if (hasKeywords) {
+    const condition = {
+      id: nodeId('condition', 0),
+      type: 'condition',
+      position: { x: 380, y: 180 },
+      data: {
+        label: 'Verificar palavra-chave',
+        match: config.keyword_match || 'contains',
+        keywords: config.keywords || [],
+      },
+    };
+    nodes.push(condition);
+    edges.push({ id: edgeId(previousId, condition.id, edges.length), source: previousId, target: condition.id });
+    previousId = condition.id;
+  }
+
+  const message = {
+    id: nodeId('message', 0),
+    type: 'message',
+    position: { x: hasKeywords ? 680 : 380, y: 180 },
+    data: {
+      label: config.mode === 'ia' ? 'Gerar resposta com IA' : 'Enviar resposta',
+      mode: config.mode === 'ia' ? 'ai' : 'template',
+      text: (config.message_templates || [])[0] || '',
+      tone: config.response_tone || 'amigavel',
+      delivery: automation.automation_type === 'keyword_trigger' && !isMessageTrigger
+        ? 'private_reply'
+        : automation.automation_type === 'auto_reply_comment'
+          ? 'public_reply'
+          : 'message',
+    },
+  };
+  nodes.push(message);
+  edges.push({ id: edgeId(previousId, message.id, edges.length), source: previousId, target: message.id });
+
+  const stop = {
+    id: nodeId('stop', 0),
+    type: 'stop',
+    position: { x: message.position.x + 300, y: 180 },
+    data: { label: 'Encerrar fluxo' },
+  };
+  nodes.push(stop);
+  edges.push({ id: edgeId(message.id, stop.id, edges.length), source: message.id, target: stop.id });
+
+  return sanitizeGraph({ nodes, edges, viewport: { x: 0, y: 0, zoom: 1 } });
+}
+
+export function buildVisualDraftConfig(currentConfig = {}, graph = {}) {
+  const validation = validateGraph(graph);
+  return {
+    ...currentConfig,
+    execution_enabled: false,
+    editor_mode: 'visual_draft',
+    visual_builder: {
+      schema_version: 1,
+      ...validation.graph,
+      updated_at: new Date().toISOString(),
+      validation: {
+        valid: validation.valid,
+        errors: [...validation.errors],
+      },
+    },
+  };
+}
+
+export function createDraftNode(type, index = 0) {
+  const defaults = {
+    trigger: { label: 'Novo gatilho', trigger: 'comment' },
+    condition: { label: 'Nova condição', match: 'contains', keywords: [] },
+    message: { label: 'Nova mensagem', mode: 'template', text: '', tone: 'amigavel', delivery: 'message' },
+    stop: { label: 'Encerrar fluxo' },
+  };
+
+  return sanitizeNode({
+    id: `${type}-${Date.now()}-${index}`,
+    type,
+    position: { x: 120 + (index % 3) * 280, y: 120 + Math.floor(index / 3) * 180 },
+    data: defaults[type],
+  }, index);
+}
