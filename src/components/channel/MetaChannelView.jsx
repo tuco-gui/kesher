@@ -125,6 +125,7 @@ export default function MetaChannelView({ channel, client, onBack, onCreateAutom
           <div>
             <p className="kesher-eyebrow">Relatório do canal</p>
             <h2 className="mt-1 text-xl font-bold">{meta.reportTitle}</h2>
+            {report?.period_label && <p className="mt-1 text-xs text-muted-foreground">Período: {report.period_label}</p>}
           </div>
           <Button variant="outline" size="sm" onClick={loadReport} disabled={loadingReport}>
             <RefreshCw className={`mr-2 h-4 w-4 ${loadingReport ? 'animate-spin' : ''}`} />
