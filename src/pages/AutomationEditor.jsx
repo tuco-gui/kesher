@@ -56,6 +56,7 @@ const nodeVisuals = {
   ai_response: { eyebrow: 'IA', icon: Brain, accent: 'border-l-[#C4191F]' },
   tag: { eyebrow: 'Dados', icon: Tag, accent: 'border-l-emerald-700' },
   crm_update: { eyebrow: 'CRM', icon: UserCog, accent: 'border-l-emerald-700' },
+  user_input: { eyebrow: 'Captura', icon: MessageSquare, accent: 'border-l-emerald-700' },
   webhook: { eyebrow: 'Integração', icon: Webhook, accent: 'border-l-zinc-900' },
   http_request: { eyebrow: 'Integração', icon: Network, accent: 'border-l-zinc-900' },
   transfer_human: { eyebrow: 'Atendimento', icon: Hand, accent: 'border-l-amber-700' },
@@ -375,6 +376,7 @@ export default function AutomationEditor() {
             <p className="pt-2 text-[10px] font-bold uppercase tracking-wider text-zinc-400">Dados e integrações</p>
             <PaletteButton icon={Tag} label="Aplicar tag" onClick={() => addNode('tag')} />
             <PaletteButton icon={UserCog} label="Atualizar CRM" onClick={() => addNode('crm_update')} />
+            <PaletteButton icon={MessageSquare} label="Capturar dado do usuário" onClick={() => addNode('user_input')} />
             <PaletteButton icon={Webhook} label="Webhook" onClick={() => addNode('webhook')} />
             <PaletteButton icon={Network} label="Requisição HTTP" onClick={() => addNode('http_request')} />
             <PaletteButton icon={Hand} label="Transferir para humano" onClick={() => addNode('transfer_human')} />
@@ -578,6 +580,35 @@ export default function AutomationEditor() {
                   <Label>Tempo de espera, em segundos</Label>
                   <Input type="number" min="1" max="86400" value={selectedNode.data.seconds || 5} onChange={(event) => updateSelectedNode({ seconds: Number(event.target.value) })} />
                 </div>
+              )}
+
+              {selectedNode.type === 'user_input' && (
+                <>
+                  <div>
+                    <Label>Tipo de dado</Label>
+                    <Select value={selectedNode.data.input_type || 'text'} onValueChange={(value) => updateSelectedNode({ input_type: value })}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="text">Texto</SelectItem>
+                        <SelectItem value="email">E-mail</SelectItem>
+                        <SelectItem value="phone">Telefone</SelectItem>
+                        <SelectItem value="number">Número</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <Label>Campo de destino</Label>
+                    <Input value={selectedNode.data.field || ''} onChange={(event) => updateSelectedNode({ field: event.target.value })} placeholder="Ex.: phone, email ou interesse" maxLength={120} />
+                  </div>
+                  <div>
+                    <Label>Texto de consentimento</Label>
+                    <Textarea value={selectedNode.data.consent_text || ''} onChange={(event) => updateSelectedNode({ consent_text: event.target.value })} rows={3} maxLength={500} />
+                  </div>
+                  <label className="flex items-center gap-2 text-sm text-zinc-700">
+                    <input type="checkbox" checked={selectedNode.data.required !== false} onChange={(event) => updateSelectedNode({ required: event.target.checked })} />
+                    Resposta obrigatória
+                  </label>
+                </>
               )}
 
               {['tag', 'crm_update', 'transfer_human', 'note'].includes(selectedNode.type) && (
