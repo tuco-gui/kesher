@@ -123,6 +123,18 @@ test('records restored lineage when an old snapshot is saved as a new version', 
   assert.equal(secondConfig.visual_builder.restored_from_version, undefined);
 });
 
+test('creates a prefilled qualification flow from a gallery template', () => {
+  const graph = createLegacyGraph({
+    automation_type: 'dm_welcome',
+    config: { template_id: 'lead-quiz' },
+  });
+
+  assert.equal(graph.nodes.length >= 5, true);
+  assert.equal(graph.nodes.some((node) => node.type === 'condition'), true);
+  assert.equal(graph.nodes.some((node) => node.data.label === 'Pergunta de qualificação'), true);
+  assert.equal(validateGraph(graph).valid, true);
+});
+
 test('simulates keyword flow locally without producing external actions', () => {
   const graph = createLegacyGraph({
     automation_type: 'keyword_trigger',
