@@ -56,6 +56,7 @@ export default function MetaChannelView({ channel, client, onBack, onCreateAutom
   const [report, setReport] = useState(null);
   const [loadingReport, setLoadingReport] = useState(true);
   const [reportError, setReportError] = useState('');
+  const [inboxError, setInboxError] = useState('');
   const [inbox, setInbox] = useState({ comments: [], messages: [], conversations: [] });
 
   const meta = channelMeta[channel.channel_type] || {
@@ -72,22 +73,30 @@ export default function MetaChannelView({ channel, client, onBack, onCreateAutom
   const loadReport = async () => {
     setLoadingReport(true);
     setReportError('');
-    try {
-      const [reportResponse, inboxResponse] = await Promise.all([
-        base44.functions.invoke('getMetaChannelReport', { channel_id: channel.id }),
-        base44.functions.invoke('getMetaInbox', { channel_id: channel.id }),
-      ]);
-      const data = reportResponse.data || {};
-      if (data.error) throw new Error(data.error);
-      setReport(data);
-      setInbox(inboxResponse.data?.error ? { comments: [], messages: [], conversations: [] } : (inboxResponse.data || { comments: [], messages: [], conversations: [] }));
-    } catch (error) {
-      const details = error?.response?.data || error?.data || {};
-      setReportError(details.error || error.message || 'Não foi possível carregar o relatório deste canal.');
-      setReport(null);
-    } finally {
-      setLoadingReport(false);
+    setInboxError('');
+
+    const [reportResult, inboxResult] = await Promise.allSettled([
+      base44.functions.invoke('getMetaChannelReport', { channel_id: channel.id }),
+      base44.functions.invoke('getMetaInbox', { channel_id: channel.id }),
+    ]);
+
+    if (reportResult.status === 'fulfilled' && !reportResult.value.data?.error) {
+      setReport(reportResult.value.data || {});
+    } else {
+      const error = reportResult.status === 'rejected' ? reportResult.reason : reportResult.value.data;
+      const details = error?.response?.data || error?.data || error || {};
+      setReportError(details.error || error?.message || 'Não foi possível atualizar o relatório deste canal. Os últimos dados válidos foram preservados.');
     }
+
+    if (inboxResult.status === 'fulfilled' && !inboxResult.value.data?.error) {
+      setInbox(inboxResult.value.data || { comments: [], messages: [], conversations: [] });
+    } else {
+      const error = inboxResult.status === 'rejected' ? inboxResult.reason : inboxResult.value.data;
+      const details = error?.response?.data || error?.data || error || {};
+      setInboxError(details.error || error?.message || 'Não foi possível atualizar as interações. Os últimos eventos válidos foram preservados.');
+    }
+
+    setLoadingReport(false);
   };
 
   useEffect(() => {
@@ -138,11 +147,11 @@ export default function MetaChannelView({ channel, client, onBack, onCreateAutom
           </Button>
         </div>
 
-        {loadingReport ? (
+        {loadingReport && !report ? (
           <Card className="flex items-center justify-center gap-2 p-12 text-sm text-muted-foreground">
             <Loader2 className="h-5 w-5 animate-spin" /> Consultando dados da Meta...
           </Card>
-        ) : reportError ? (
+        ) : reportError && !report ? (
           <Card className="border-amber-200 bg-amber-50 p-5 text-amber-900">
             <div className="flex items-start gap-3">
               <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
@@ -155,6 +164,11 @@ export default function MetaChannelView({ channel, client, onBack, onCreateAutom
           </Card>
         ) : (
           <>
+            {reportError && (
+              <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                {reportError}
+              </div>
+            )}
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {metrics.map(([key, value]) => (
                 <MetricCard key={key} label={metricLabels[key] || key} value={value} />
@@ -211,6 +225,11 @@ export default function MetaChannelView({ channel, client, onBack, onCreateAutom
           <h2 className="mt-1 text-xl font-bold">Interações recebidas pelo Kesher</h2>
           <p className="mt-1 text-sm text-muted-foreground">Comentários e mensagens recebidos pelo webhook aparecerão aqui com o estado da resposta automática.</p>
         </div>
+        {inboxError && (
+          <div className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            {inboxError}
+          </div>
+        )}
         <Card className="overflow-hidden">
           {[...(inbox.comments || []).map((item) => ({ ...item, kind: 'comment', direction: 'inbound' })), ...(inbox.messages || []).map((item) => ({ ...item, kind: 'message' }))]
             .sort((a, b) => new Date(b.occurred_at || 0) - new Date(a.occurred_at || 0))
