@@ -49,6 +49,18 @@ export default async function(req: Request) {
         : base44.asServiceRole.entities.Automation;
 
     if (action === 'create') {
+      const config = data.config || {};
+      const attemptsVisualDraftActivation = resource === 'automation'
+        && data.status === 'ativa'
+        && (config.editor_mode === 'visual_draft' || config.execution_enabled === false);
+
+      if (attemptsVisualDraftActivation) {
+        return Response.json({
+          error: 'Este fluxo visual ainda é um rascunho e não pode ser ativado.',
+          code: 'VISUAL_DRAFT_ACTIVATION_BLOCKED',
+        }, { status: 409 });
+      }
+
       const created = await entity.create({ ...data, client_id });
       return Response.json({ success: true, item: resource === 'integration' ? safeIntegration(created) : created });
     }
