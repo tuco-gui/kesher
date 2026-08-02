@@ -45,6 +45,7 @@ export default async function(req: Request) {
 
     const body = await req.json();
     const channelId = String(body?.channel_id || "");
+    const automationType = String(body?.automation_type || "");
     if (!channelId) return json({ error: "channel_id é obrigatório" }, 400);
 
     const channel = await base44.asServiceRole.entities.Channel.get(channelId);
@@ -80,15 +81,20 @@ export default async function(req: Request) {
     if (!targetId) return json({ error: "Conta profissional do Instagram não identificada" }, 409);
 
     const subscribedFields = channel.channel_type === "instagram"
-      ? ["comments", "messages", "messaging_postbacks"]
+      ? automationType === "auto_reply_comment"
+        ? ["comments"]
+        : automationType === "dm_welcome"
+          ? ["messages"]
+          : ["comments", "messages"]
       : channel.channel_type === "messenger"
         ? ["messages", "messaging_postbacks"]
         : ["feed"];
 
     const params = new URLSearchParams({ subscribed_fields: subscribedFields.join(",") });
+    const subscriptionToken = channel.channel_type === "instagram" ? userToken : page.access_token;
     const subscription = await graph(
       `${encodeURIComponent(targetId)}/subscribed_apps?${params.toString()}`,
-      page.access_token,
+      subscriptionToken,
       version,
       { method: "POST" },
     );
