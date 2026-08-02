@@ -103,6 +103,8 @@ async function findAutomation(base44: any, channelId: string, eventType: string,
   const normalized = String(text || "").trim().toLowerCase();
   const keywordMatch = (automations || []).find((item: any) => {
     if (item.automation_type !== "keyword_trigger") return false;
+    const triggerEvent = String(item?.config?.trigger_event || "comment");
+    if (triggerEvent !== eventType) return false;
     const keywords = Array.isArray(item?.config?.keywords) ? item.config.keywords : [];
     return keywords.some((keyword: string) => {
       const candidate = String(keyword || "").trim().toLowerCase();
@@ -164,7 +166,16 @@ async function processComment(base44: any, channel: any, event: any, client: any
       channelType: channel.channel_type,
     });
     const { token, version } = await getPageToken(base44, channel.client_id, channel.config?.page_id);
-    await graph(`${externalId}/replies`, token, "POST", { message: reply }, version);
+    if (channel.channel_type === "instagram" && automation.automation_type === "keyword_trigger") {
+      const instagramId = String(channel?.config?.instagram_user_id || "");
+      if (!instagramId) throw new Error("Conta profissional do Instagram não identificada.");
+      await graph(`${instagramId}/messages`, token, "POST", {
+        recipient: { comment_id: externalId },
+        message: { text: reply },
+      }, version);
+    } else {
+      await graph(`${externalId}/replies`, token, "POST", { message: reply }, version);
+    }
     await base44.asServiceRole.entities.MetaComment.update(comment.id, {
       status: "replied",
       automation_id: automation.id,
