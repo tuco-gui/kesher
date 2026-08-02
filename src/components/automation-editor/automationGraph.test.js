@@ -100,6 +100,29 @@ test('restores a sanitized snapshot without mutating history', () => {
   assert.equal(snapshot.nodes.length, 2);
 });
 
+test('records restored lineage when an old snapshot is saved as a new version', () => {
+  const firstGraph = createLegacyGraph({
+    automation_type: 'dm_welcome',
+    config: { message_templates: ['Versão 1'] },
+  });
+  const firstConfig = buildVisualDraftConfig({}, firstGraph);
+  const secondGraph = {
+    ...firstGraph,
+    nodes: firstGraph.nodes.map((node) => node.type === 'message'
+      ? { ...node, data: { ...node.data, text: 'Versão 2' } }
+      : node),
+  };
+  const secondConfig = buildVisualDraftConfig(firstConfig, secondGraph);
+  const restoredGraph = restoreVisualBuilderVersion(secondConfig.visual_builder_versions[0]);
+  const thirdConfig = buildVisualDraftConfig(secondConfig, restoredGraph, { restoredFromVersion: 1 });
+
+  assert.equal(thirdConfig.visual_builder.version_number, 3);
+  assert.equal(thirdConfig.visual_builder.restored_from_version, 1);
+  assert.equal(thirdConfig.visual_builder.nodes.find((node) => node.type === 'message').data.text, 'Versão 1');
+  assert.equal(thirdConfig.visual_builder_versions.at(-1).version_number, 2);
+  assert.equal(secondConfig.visual_builder.restored_from_version, undefined);
+});
+
 test('simulates keyword flow locally without producing external actions', () => {
   const graph = createLegacyGraph({
     automation_type: 'keyword_trigger',
