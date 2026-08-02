@@ -278,10 +278,10 @@ export default function AutomationsTab({ clientId, channels = [] }) {
   };
 
   const handleToggle = async (automation) => {
-    const activating = automation.status !== 'ativa';
-    const nextState = buildAutomationStateUpdate(automation, activating);
-    const nextStatus = nextState.status;
     try {
+      const activating = automation.status !== 'ativa';
+      const nextState = buildAutomationStateUpdate(automation, activating);
+      const nextStatus = nextState.status;
       const channel = channels.find((item) => item.id === automation.channel_id);
       if (nextStatus === 'ativa' && channel && ['instagram', 'facebook_page', 'messenger'].includes(channel.channel_type)) {
         const subscription = await base44.functions.invoke('ensureMetaWebhookSubscription', {
@@ -431,6 +431,44 @@ export default function AutomationsTab({ clientId, channels = [] }) {
         channels={channels}
         onSelect={openTemplate}
       />
+
+      <Dialog open={Boolean(diagnosticTarget)} onOpenChange={(open) => { if (!open) setDiagnosticTarget(null); }}>
+        <DialogContent className="max-h-[85vh] max-w-3xl overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Logs · {diagnosticTarget?.name}</DialogTitle>
+          </DialogHeader>
+          {diagnosticsLoading ? (
+            <div className="py-10 text-center text-sm text-muted-foreground">Carregando eventos do webhook...</div>
+          ) : (
+            <div className="space-y-5 py-2">
+              <div className="grid gap-3 sm:grid-cols-3">
+                <Card className="p-4"><p className="text-xs text-muted-foreground">Eventos</p><p className="mt-1 text-xl font-bold">{diagnostics.events.length}</p></Card>
+                <Card className="p-4"><p className="text-xs text-muted-foreground">Comentários</p><p className="mt-1 text-xl font-bold">{diagnostics.comments.length}</p></Card>
+                <Card className="p-4"><p className="text-xs text-muted-foreground">Mensagens</p><p className="mt-1 text-xl font-bold">{diagnostics.messages.length}</p></Card>
+              </div>
+              {[...diagnostics.events, ...diagnostics.comments, ...diagnostics.messages]
+                .sort((a, b) => new Date(b.received_at || b.occurred_at || 0) - new Date(a.received_at || a.occurred_at || 0))
+                .slice(0, 100)
+                .map((item) => (
+                  <div key={item.id} className="rounded-lg border p-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="text-xs font-semibold uppercase text-primary">{item.event_type || (item.external_comment_id ? 'comentário' : 'mensagem')}</span>
+                      <span className="rounded-full border px-2 py-0.5 text-xs">{item.status || 'sem status'}</span>
+                    </div>
+                    {(item.text || item.reply_text) && <p className="mt-2 whitespace-pre-wrap text-sm">{item.text || item.reply_text}</p>}
+                    {item.error && <p className="mt-2 rounded-md bg-red-50 px-3 py-2 text-sm text-red-800">{item.error}</p>}
+                    <p className="mt-2 text-xs text-muted-foreground">{item.received_at || item.occurred_at ? new Date(item.received_at || item.occurred_at).toLocaleString('pt-BR') : ''}</p>
+                  </div>
+                ))}
+              {!diagnostics.events.length && !diagnostics.comments.length && !diagnostics.messages.length && (
+                <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+                  Nenhum evento foi associado a esta automação. Se você acabou de comentar, isso indica que o webhook não recebeu o evento ou que nenhuma automação publicada correspondeu ao gatilho.
+                </div>
+              )}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
