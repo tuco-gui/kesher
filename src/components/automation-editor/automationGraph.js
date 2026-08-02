@@ -165,8 +165,14 @@ export function validateGraph(graph = {}) {
     if (node.type === 'condition' && !node.data.keywords?.length) {
       errors.push(`A condição “${node.data.label}” precisa de palavra-chave.`);
     }
-    if (node.type === 'message' && node.data.mode !== 'ai' && !node.data.text) {
+    if (['message', 'ai_response'].includes(node.type) && node.data.mode !== 'ai' && !node.data.text) {
       errors.push(`A mensagem “${node.data.label}” precisa de texto ou modo IA.`);
+    }
+    if (['image', 'video', 'webhook', 'http_request'].includes(node.type) && !node.data.url) {
+      errors.push(`A etapa “${node.data.label}” precisa de uma URL.`);
+    }
+    if (node.type === 'buttons' && !node.data.options?.length) {
+      errors.push(`A etapa “${node.data.label}” precisa de ao menos uma opção.`);
     }
   }
 
@@ -375,7 +381,7 @@ export function simulateGraph(graph = {}, input = {}) {
     current = nextNode;
   }
 
-  const message = steps.find((step) => step.type === 'message');
+  const message = steps.find((step) => ['message', 'ai_response'].includes(step.type));
   const reachedStop = steps.some((step) => step.type === 'stop');
 
   return {
@@ -398,6 +404,17 @@ export function createDraftNode(type, index = 0) {
     trigger: { label: 'Novo gatilho', trigger: 'comment' },
     condition: { label: 'Nova condição', match: 'contains', keywords: [] },
     message: { label: 'Nova mensagem', mode: 'template', text: '', tone: 'amigavel', delivery: 'message' },
+    image: { label: 'Enviar imagem', url: '', caption: '' },
+    video: { label: 'Enviar vídeo', url: '', caption: '' },
+    buttons: { label: 'Pergunta com botões', text: '', options: [] },
+    delay: { label: 'Aguardar', seconds: 5 },
+    ai_response: { label: 'Gerar resposta com IA', mode: 'ai', text: '', tone: 'amigavel', delivery: 'message' },
+    tag: { label: 'Aplicar tag', value: '' },
+    crm_update: { label: 'Atualizar CRM', value: '' },
+    webhook: { label: 'Enviar webhook', url: '', method: 'POST' },
+    http_request: { label: 'Requisição HTTP', url: '', method: 'POST' },
+    transfer_human: { label: 'Transferir para atendente', value: '' },
+    note: { label: 'Nota interna', value: '' },
     stop: { label: 'Encerrar fluxo' },
   };
 
