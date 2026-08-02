@@ -30,6 +30,7 @@ import {
   simulateGraph,
   validateGraph,
 } from '@/components/automation-editor/automationGraph';
+import { buildAutomationStateUpdate } from '@/components/automation-editor/automationActivation';
 
 const META_CHANNELS = new Set(['instagram', 'facebook_page', 'messenger']);
 
@@ -117,6 +118,7 @@ export default function AutomationEditor() {
   const [channel, setChannel] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [publishing, setPublishing] = useState(false);
   const [selectedNodeId, setSelectedNodeId] = useState('');
   const [validation, setValidation] = useState({ valid: false, errors: [] });
   const [simulationEvent, setSimulationEvent] = useState('comment');
@@ -311,6 +313,46 @@ export default function AutomationEditor() {
     }
   };
 
+  const publishAutomation = async () => {
+    const result = runValidation();
+    if (!result.valid) return;
+    setPublishing(true);
+    try {
+      const draftConfig = buildVisualDraftConfig(automation.config || {}, {
+        nodes: result.graph.nodes,
+        edges: result.graph.edges,
+        viewport: graphViewport,
+      });
+      const nextState = buildAutomationStateUpdate({ ...automation, config: draftConfig }, true);
+      const subscription = await base44.functions.invoke('ensureMetaWebhookSubscription', {
+        channel_id: channel.id,
+        automation_type: automation.automation_type,
+      });
+      if (subscription.data?.error || subscription.data?.success !== true) {
+        throw new Error(subscription.data?.error || 'A Meta não confirmou a assinatura dos eventos.');
+      }
+      await base44.functions.invoke('manageClientResource', {
+        action: 'update',
+        resource: 'automation',
+        client_id: clientId,
+        id: automation.id,
+        data: {
+          name: automation.name,
+          channel_id: automation.channel_id,
+          automation_type: automation.automation_type,
+          config: nextState.config,
+          status: nextState.status,
+        },
+      });
+      setAutomation((current) => ({ ...current, config: nextState.config, status: nextState.status }));
+      toast({ title: 'Automação publicada e ativada', description: 'O webhook foi assinado e o runtime está autorizado a executar este fluxo.' });
+    } catch (error) {
+      toast({ title: 'Não foi possível publicar', description: error?.response?.data?.error || error.message, variant: 'destructive' });
+    } finally {
+      setPublishing(false);
+    }
+  };
+
   if (loading) {
     return <div className="flex min-h-[60vh] items-center justify-center"><div className="h-8 w-8 animate-spin rounded-full border-4 border-zinc-200 border-t-[#C4191F]" /></div>;
   }
@@ -332,15 +374,15 @@ export default function AutomationEditor() {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-900">
-              <ShieldAlert className="mr-1.5 h-3.5 w-3.5" /> Rascunho — execução desativada
+            <span className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-semibold ${automation.status === 'ativa' && automation.config?.execution_enabled ? 'border-emerald-300 bg-emerald-50 text-emerald-800' : 'border-amber-300 bg-amber-50 text-amber-900'}`}>
+              <ShieldAlert className="mr-1.5 h-3.5 w-3.5" /> {automation.status === 'ativa' && automation.config?.execution_enabled ? 'Publicada — execução ativa' : 'Rascunho — execução desativada'}
             </span>
             <div className="inline-flex rounded-lg border border-zinc-200 bg-zinc-50 p-1">
               <Button size="sm" variant={builderMode === 'basic' ? 'default' : 'ghost'} onClick={() => setBuilderMode('basic')}><LayoutList className="mr-2 h-4 w-4" /> Básico</Button>
               <Button size="sm" variant={builderMode === 'flow' ? 'default' : 'ghost'} onClick={() => setBuilderMode('flow')}><Workflow className="mr-2 h-4 w-4" /> Fluxos</Button>
             </div>
             <Button variant="outline" onClick={() => setPreviewOpen((value) => !value)}><Eye className="mr-2 h-4 w-4" /> Visualização</Button>
-            <Button disabled title="Publicação será liberada após homologação do runtime Meta">Publicar</Button>
+            <Button onClick={publishAutomation} disabled={publishing}>{publishing ? 'Publicando...' : automation.status === 'ativa' && automation.config?.execution_enabled ? 'Republicar' : 'Publicar e ativar'}</Button>
             <div className="relative">
               <Button variant="outline" size="icon" onClick={() => setActionsOpen((value) => !value)} aria-label="Mais ações"><MoreVertical className="h-4 w-4" /></Button>
               {actionsOpen && <div className="absolute right-0 top-11 z-40 w-60 rounded-xl border border-zinc-200 bg-white p-2 shadow-xl"><button type="button" className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-zinc-100"><Copy className="h-4 w-4" /> Duplicar rascunho</button><button type="button" className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-zinc-100"><Workflow className="h-4 w-4" /> Converter canal</button><button type="button" className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-zinc-100"><Copy className="h-4 w-4" /> Copiar para outro cliente</button><div className="my-1 border-t" /><button type="button" className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-zinc-400" disabled><RotateCcw className="h-4 w-4" /> Reverter para publicado</button></div>}
@@ -351,7 +393,7 @@ export default function AutomationEditor() {
         </div>
 
         <div className="mb-4 rounded-xl border border-zinc-300 bg-zinc-950 px-4 py-3 text-sm text-white">
-          Este editor não envia mensagens, não ativa webhooks e não altera a integração Meta. Ele salva somente um rascunho pausado.
+          Salvar rascunho pausa a execução. Publicar e ativar valida o fluxo, confirma a assinatura do webhook e libera o runtime Meta.
           {restoredVersion && (
             <span className="ml-2 font-semibold text-amber-300">Versão {restoredVersion} carregada em memória; salve para criar uma nova versão.</span>
           )}
