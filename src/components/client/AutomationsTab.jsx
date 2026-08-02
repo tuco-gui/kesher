@@ -11,6 +11,7 @@ import { Switch } from '@/components/ui/switch';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Facebook, GitBranch, Instagram, MapPin, MessageCircle, Pencil, Plus, Trash2, Zap } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
+import AutomationTemplateGallery from '@/components/automation-editor/AutomationTemplateGallery';
 
 const channelDefinitions = {
   google_business: {
@@ -75,6 +76,7 @@ export default function AutomationsTab({ clientId, channels = [] }) {
   const [automations, setAutomations] = useState([]);
   const [loading, setLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [galleryOpen, setGalleryOpen] = useState(false);
   const [editTarget, setEditTarget] = useState(null);
   const [name, setName] = useState('');
   const [channelId, setChannelId] = useState('');
@@ -124,12 +126,16 @@ export default function AutomationsTab({ clientId, channels = [] }) {
   };
 
   const openAdd = () => {
-    const initialId = channels.some((channel) => channel.id === requestedChannelId)
-      ? requestedChannelId
-      : channels[0]?.id || '';
+    setGalleryOpen(true);
+  };
+
+  const openTemplate = (template) => {
     setEditTarget(null);
-    setName('');
-    resetForChannel(initialId);
+    resetForChannel(template.channelId);
+    setChannelId(template.channelId);
+    setAutoType(template.automationType);
+    setName(template.name || 'Nova automação');
+    setKeywords(template.keywords || '');
     setDialogOpen(true);
   };
 
