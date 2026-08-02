@@ -1,7 +1,7 @@
 const ALLOWED_NODE_TYPES = new Set([
   'trigger', 'condition', 'message', 'image', 'video', 'buttons', 'delay',
   'ai_response', 'tag', 'crm_update', 'webhook', 'http_request',
-  'transfer_human', 'note', 'stop',
+  'transfer_human', 'note', 'user_input', 'stop',
 ]);
 const MAX_NODES = 30;
 const MAX_EDGES = 40;
@@ -88,6 +88,15 @@ function sanitizeNode(node, index) {
 
   if (node.type === 'delay') {
     sanitizedData.seconds = Math.min(86400, Math.max(1, Number(data.seconds) || 5));
+  }
+
+  if (node.type === 'user_input') {
+    sanitizedData.input_type = ['text', 'email', 'phone', 'number'].includes(data.input_type)
+      ? data.input_type
+      : 'text';
+    sanitizedData.field = cleanText(data.field, 120);
+    sanitizedData.consent_text = cleanText(data.consent_text, 500);
+    sanitizedData.required = data.required !== false;
   }
 
   if (['tag', 'crm_update', 'transfer_human', 'note'].includes(node.type)) {
@@ -217,6 +226,19 @@ export function createLegacyGraph(automation = {}) {
     ];
     const edges = nodes.slice(0, -1).map((node, index) => ({ id: edgeId(node.id, nodes[index + 1].id, index), source: node.id, target: nodes[index + 1].id }));
     return sanitizeGraph({ nodes, edges, viewport: { x: 0, y: 0, zoom: 0.8 } });
+  }
+
+  if (config.template_id === 'phone-capture') {
+    const nodes = [
+      { id: 'trigger-phone-template', type: 'trigger', position: { x: 40, y: 180 }, data: { label: 'Mensagem recebida no Direct', trigger: 'message' } },
+      { id: 'message-consent-template', type: 'message', position: { x: 340, y: 180 }, data: { label: 'Solicitar telefone com consentimento', mode: 'template', text: 'Para continuar, envie seu telefone. Ao enviar, voce autoriza nosso contato sobre este atendimento.', tone: 'amigavel', delivery: 'message' } },
+      { id: 'input-phone-template', type: 'user_input', position: { x: 640, y: 180 }, data: { label: 'Capturar telefone', input_type: 'phone', field: 'phone', consent_text: 'Autorizo o contato relacionado a este atendimento.', required: true } },
+      { id: 'crm-phone-template', type: 'crm_update', position: { x: 940, y: 180 }, data: { label: 'Salvar telefone no CRM', value: 'phone' } },
+      { id: 'tag-phone-template', type: 'tag', position: { x: 1240, y: 180 }, data: { label: 'Marcar lead com telefone', value: 'telefone_capturado' } },
+      { id: 'stop-phone-template', type: 'stop', position: { x: 1540, y: 180 }, data: { label: 'Encerrar captura' } },
+    ];
+    const edges = nodes.slice(0, -1).map((node, index) => ({ id: edgeId(node.id, nodes[index + 1].id, index), source: node.id, target: nodes[index + 1].id }));
+    return sanitizeGraph({ nodes, edges, viewport: { x: 0, y: 0, zoom: 0.72 } });
   }
 
   if (['comment-dm', 'follower-gate'].includes(config.template_id)) {
@@ -523,6 +545,7 @@ export function createDraftNode(type, index = 0) {
     http_request: { label: 'Requisição HTTP', url: '', method: 'POST' },
     transfer_human: { label: 'Transferir para atendente', value: '' },
     note: { label: 'Nota interna', value: '' },
+    user_input: { label: 'Capturar dado', input_type: 'text', field: '', consent_text: '', required: true },
     stop: { label: 'Encerrar fluxo' },
   };
 
