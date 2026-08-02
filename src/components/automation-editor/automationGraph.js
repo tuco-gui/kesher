@@ -228,13 +228,16 @@ export function buildVisualDraftConfig(currentConfig = {}, graph = {}) {
     ? currentConfig.visual_builder_versions
     : [];
   const currentVersionNumber = Number(currentBuilder?.version_number || 0);
-  const previousSnapshot = currentBuilder?.nodes?.length
+  const sanitizedCurrentBuilder = currentBuilder?.nodes?.length
+    ? sanitizeGraph(currentBuilder)
+    : null;
+  const previousSnapshot = sanitizedCurrentBuilder
     ? {
         schema_version: 1,
         version_number: currentVersionNumber || 1,
-        nodes: sanitizeGraph(currentBuilder).nodes,
-        edges: sanitizeGraph(currentBuilder).edges,
-        viewport: sanitizeGraph(currentBuilder).viewport,
+        nodes: sanitizedCurrentBuilder.nodes,
+        edges: sanitizedCurrentBuilder.edges,
+        viewport: sanitizedCurrentBuilder.viewport,
         validation: {
           valid: Boolean(currentBuilder.validation?.valid),
           errors: Array.isArray(currentBuilder.validation?.errors)
