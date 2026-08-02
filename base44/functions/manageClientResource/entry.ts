@@ -58,6 +58,22 @@ export default async function(req: Request) {
     if (!current || current.client_id !== client_id) return Response.json({ error: 'Registro não encontrado nesta empresa' }, { status: 404 });
 
     if (action === 'update') {
+      const currentConfig = current.config || {};
+      const nextConfig = data.config || currentConfig;
+      const attemptsVisualDraftActivation = resource === 'automation'
+        && data.status === 'ativa'
+        && (currentConfig.editor_mode === 'visual_draft'
+          || currentConfig.execution_enabled === false
+          || nextConfig.editor_mode === 'visual_draft'
+          || nextConfig.execution_enabled === false);
+
+      if (attemptsVisualDraftActivation) {
+        return Response.json({
+          error: 'Este fluxo visual ainda é um rascunho e não pode ser ativado.',
+          code: 'VISUAL_DRAFT_ACTIVATION_BLOCKED',
+        }, { status: 409 });
+      }
+
       let updateData = { ...data };
       if (resource === 'integration') {
         updateData = { ...updateData, credentials: { ...(current.credentials || {}), ...(updateData.credentials || {}) } };
