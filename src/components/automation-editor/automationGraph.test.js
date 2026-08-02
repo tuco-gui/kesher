@@ -6,6 +6,7 @@ import {
   sanitizeGraph,
   validateGraph,
   buildVisualDraftConfig,
+  restoreVisualBuilderVersion,
   simulateGraph,
 } from './automationGraph.js';
 
@@ -80,6 +81,23 @@ test('creates bounded immutable visual draft history', () => {
   assert.equal(secondConfig.visual_builder_versions.length, 1);
   assert.equal(secondConfig.visual_builder_versions[0].nodes.find((node) => node.type === 'message').data.text, 'Primeira resposta');
   assert.equal(firstConfig.visual_builder_versions.length, 0);
+});
+
+test('restores a sanitized snapshot without mutating history', () => {
+  const snapshot = {
+    version_number: 3,
+    nodes: [
+      { id: 'trigger-1', type: 'trigger', position: { x: 0, y: 0 }, data: { label: 'Comentário', trigger: 'comment' } },
+      { id: 'unsafe-1', type: 'http', position: { x: 10, y: 10 }, data: { url: 'https://example.com' } },
+    ],
+    edges: [{ id: 'e1', source: 'trigger-1', target: 'unsafe-1' }],
+  };
+
+  const restored = restoreVisualBuilderVersion(snapshot);
+
+  assert.equal(restored.nodes.length, 1);
+  assert.equal(restored.edges.length, 0);
+  assert.equal(snapshot.nodes.length, 2);
 });
 
 test('simulates keyword flow locally without producing external actions', () => {
