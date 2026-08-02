@@ -473,7 +473,7 @@ export default function AutomationEditor() {
                     </>
                   )}
 
-                  {selectedNode.type === 'message' && (
+                  {['message', 'ai_response'].includes(selectedNode.type) && (
                     <>
                       <div>
                         <Label>Modo</Label>
@@ -524,7 +524,68 @@ export default function AutomationEditor() {
                     </>
                   )}
 
-                  {selectedNode.type !== 'trigger' && (
+                  {['image', 'video'].includes(selectedNode.type) && (
+                <>
+                  <div>
+                    <Label>URL da mídia</Label>
+                    <Input value={selectedNode.data.url || ''} onChange={(event) => updateSelectedNode({ url: event.target.value })} placeholder="https://..." maxLength={1000} />
+                  </div>
+                  <div>
+                    <Label>Legenda</Label>
+                    <Textarea value={selectedNode.data.caption || ''} onChange={(event) => updateSelectedNode({ caption: event.target.value })} rows={3} maxLength={500} />
+                  </div>
+                </>
+              )}
+
+              {selectedNode.type === 'buttons' && (
+                <>
+                  <div>
+                    <Label>Pergunta</Label>
+                    <Textarea value={selectedNode.data.text || ''} onChange={(event) => updateSelectedNode({ text: event.target.value })} rows={3} maxLength={500} />
+                  </div>
+                  <div>
+                    <Label>Opções, separadas por vírgula</Label>
+                    <Input value={(selectedNode.data.options || []).join(', ')} onChange={(event) => updateSelectedNode({ options: event.target.value.split(',').map((value) => value.trim()).filter(Boolean).slice(0, 10) })} placeholder="Comprar, Saber mais, Falar com atendente" />
+                  </div>
+                </>
+              )}
+
+              {selectedNode.type === 'delay' && (
+                <div>
+                  <Label>Tempo de espera, em segundos</Label>
+                  <Input type="number" min="1" max="86400" value={selectedNode.data.seconds || 5} onChange={(event) => updateSelectedNode({ seconds: Number(event.target.value) })} />
+                </div>
+              )}
+
+              {['tag', 'crm_update', 'transfer_human', 'note'].includes(selectedNode.type) && (
+                <div>
+                  <Label>{selectedNode.type === 'tag' ? 'Tag' : selectedNode.type === 'crm_update' ? 'Alteração no CRM' : selectedNode.type === 'transfer_human' ? 'Equipe ou responsável' : 'Conteúdo da nota'}</Label>
+                  <Textarea value={selectedNode.data.value || ''} onChange={(event) => updateSelectedNode({ value: event.target.value })} rows={3} maxLength={500} />
+                </div>
+              )}
+
+              {['webhook', 'http_request'].includes(selectedNode.type) && (
+                <>
+                  <div>
+                    <Label>Método</Label>
+                    <Select value={selectedNode.data.method || 'POST'} onValueChange={(value) => updateSelectedNode({ method: value })}>
+                      <SelectTrigger><SelectValue /></SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="GET">GET</SelectItem>
+                        <SelectItem value="POST">POST</SelectItem>
+                        <SelectItem value="PUT">PUT</SelectItem>
+                        <SelectItem value="PATCH">PATCH</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <Label>URL</Label>
+                    <Input value={selectedNode.data.url || ''} onChange={(event) => updateSelectedNode({ url: event.target.value })} placeholder="https://..." maxLength={1000} />
+                  </div>
+                </>
+              )}
+
+              {selectedNode.type !== 'trigger' && (
                     <Button variant="outline" className="w-full text-destructive hover:text-destructive" onClick={removeSelectedNode}>
                       <Trash2 className="mr-2 h-4 w-4" /> Remover etapa
                     </Button>
