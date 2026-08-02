@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -9,7 +9,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Bell, Facebook, Instagram, MapPin, MessageCircle, MessageSquare, Pencil, Plus, Trash2, Zap } from 'lucide-react';
+import { Bell, Facebook, GitBranch, Instagram, MapPin, MessageCircle, MessageSquare, Pencil, Plus, Trash2, Zap } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 
 const channelDefinitions = {
@@ -70,6 +70,7 @@ function channelLabel(channel) {
 
 export default function AutomationsTab({ clientId, channels = [] }) {
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
   const requestedChannelId = searchParams.get('channel') || '';
   const [automations, setAutomations] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -295,6 +296,8 @@ export default function AutomationsTab({ clientId, channels = [] }) {
             const channel = automation.channel;
             const definition = channelDefinitions[channel?.channel_type];
             const Icon = definition?.icon || Zap;
+            const isMetaChannel = ['instagram', 'facebook_page', 'messenger'].includes(channel?.channel_type);
+            const isVisualDraft = automation.config?.editor_mode === 'visual_draft';
             return (
               <Card key={automation.id} className="p-5">
                 <div className="mb-4 flex items-start justify-between gap-3">
@@ -313,9 +316,21 @@ export default function AutomationsTab({ clientId, channels = [] }) {
                       : 'border-amber-200 bg-amber-50 text-amber-800'
                   }`}>{automation.status}</span>
                 </div>
-                <div className="flex gap-2">
-                  <Button variant={automation.status === 'ativa' ? 'outline' : 'default'} size="sm" onClick={() => handleToggle(automation)}>{automation.status === 'ativa' ? 'Pausar' : 'Validar e ativar'}</Button>
-                  <Button variant="outline" size="sm" className="flex-1" onClick={() => openEdit(automation)}><Pencil className="mr-1.5 h-3.5 w-3.5" /> Editar</Button>
+                <div className="flex flex-wrap gap-2">
+                  {isMetaChannel && (
+                    <Button
+                      variant="default"
+                      size="sm"
+                      className="flex-1"
+                      onClick={() => navigate(`/client/${clientId}/automations/${automation.id}/editor`)}
+                    >
+                      <GitBranch className="mr-1.5 h-3.5 w-3.5" /> Editor visual
+                    </Button>
+                  )}
+                  {!isVisualDraft && (
+                    <Button variant={automation.status === 'ativa' ? 'outline' : 'default'} size="sm" onClick={() => handleToggle(automation)}>{automation.status === 'ativa' ? 'Pausar' : 'Validar e ativar'}</Button>
+                  )}
+                  <Button variant="outline" size="sm" className="flex-1" onClick={() => openEdit(automation)}><Pencil className="mr-1.5 h-3.5 w-3.5" /> Editar formulário</Button>
                   <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={() => handleDelete(automation)}><Trash2 className="h-3.5 w-3.5" /></Button>
                 </div>
               </Card>
