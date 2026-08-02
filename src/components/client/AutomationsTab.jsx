@@ -225,6 +225,28 @@ export default function AutomationsTab({ clientId, channels = [] }) {
     }
   };
 
+  const handleToggle = async (automation) => {
+    const nextStatus = automation.status === 'ativa' ? 'pausada' : 'ativa';
+    try {
+      const channel = channels.find((item) => item.id === automation.channel_id);
+      if (nextStatus === 'ativa' && channel && ['instagram', 'facebook_page', 'messenger'].includes(channel.channel_type)) {
+        const validation = await base44.functions.invoke('getMetaChannelReport', { channel_id: channel.id });
+        if (validation.data?.error) throw new Error(validation.data.error);
+      }
+      await base44.functions.invoke('manageClientResource', {
+        action: 'update',
+        resource: 'automation',
+        client_id: clientId,
+        id: automation.id,
+        data: { status: nextStatus },
+      });
+      toast({ title: nextStatus === 'ativa' ? 'Automação ativada' : 'Automação pausada' });
+      load();
+    } catch (error) {
+      toast({ title: 'Não foi possível ativar', description: error?.response?.data?.error || error.message, variant: 'destructive' });
+    }
+  };
+
   const handleDelete = async (automation) => {
     try {
       await base44.functions.invoke('manageClientResource', {
@@ -284,6 +306,7 @@ export default function AutomationsTab({ clientId, channels = [] }) {
                   }`}>{automation.status}</span>
                 </div>
                 <div className="flex gap-2">
+                  <Button variant={automation.status === 'ativa' ? 'outline' : 'default'} size="sm" onClick={() => handleToggle(automation)}>{automation.status === 'ativa' ? 'Pausar' : 'Validar e ativar'}</Button>
                   <Button variant="outline" size="sm" className="flex-1" onClick={() => openEdit(automation)}><Pencil className="mr-1.5 h-3.5 w-3.5" /> Editar</Button>
                   <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={() => handleDelete(automation)}><Trash2 className="h-3.5 w-3.5" /></Button>
                 </div>
