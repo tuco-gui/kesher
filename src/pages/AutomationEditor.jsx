@@ -1,0 +1,459 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate, useParams } from 'react-router-dom';
+import {
+  addEdge,
+  Background,
+  Controls,
+  Handle,
+  MiniMap,
+  Position,
+  ReactFlow,
+  useEdgesState,
+  useNodesState,
+} from '@xyflow/react';
+import '@xyflow/react/dist/style.css';
+import { ArrowLeft, Bot, CheckCircle2, CircleStop, GitBranch, MessageSquare, Plus, Save, ShieldAlert, Trash2, Zap } from 'lucide-react';
+import { base44 } from '@/api/base44Client';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Textarea } from '@/components/ui/textarea';
+import { useToast } from '@/components/ui/use-toast';
+import {
+  buildVisualDraftConfig,
+  createDraftNode,
+  createLegacyGraph,
+  validateGraph,
+} from '@/components/automation-editor/automationGraph';
+
+const META_CHANNELS = new Set(['instagram', 'facebook_page', 'messenger']);
+
+const nodeVisuals = {
+  trigger: {
+    eyebrow: 'Gatilho',
+    icon: Zap,
+    accent: 'border-l-[#C4191F]',
+  },
+  condition: {
+    eyebrow: 'Condição',
+    icon: GitBranch,
+    accent: 'border-l-zinc-800',
+  },
+  message: {
+    eyebrow: 'Ação',
+    icon: MessageSquare,
+    accent: 'border-l-[#C4191F]',
+  },
+  stop: {
+    eyebrow: 'Encerramento',
+    icon: CircleStop,
+    accent: 'border-l-zinc-500',
+  },
+};
+
+function FlowNode({ data, type, selected }) {
+  const visual = nodeVisuals[type] || nodeVisuals.message;
+  const Icon = visual.icon;
+
+  return (
+    <div className={`min-w-[220px] rounded-xl border border-zinc-200 border-l-4 bg-white px-4 py-3 shadow-sm transition-shadow ${visual.accent} ${selected ? 'ring-2 ring-[#C4191F]/30 shadow-md' : ''}`}>
+      {type !== 'trigger' && <Handle type="target" position={Position.Left} className="!h-3 !w-3 !border-2 !border-white !bg-zinc-700" />}
+      <div className="flex items-start gap-3">
+        <div className="rounded-lg bg-zinc-100 p-2"><Icon className="h-4 w-4 text-zinc-800" /></div>
+        <div className="min-w-0">
+          <p className="font-heading text-[10px] font-bold uppercase tracking-[0.16em] text-[#C4191F]">{visual.eyebrow}</p>
+          <p className="mt-1 truncate text-sm font-semibold text-zinc-950">{data.label}</p>
+          {type === 'condition' && <p className="mt-1 text-xs text-zinc-500">{data.keywords?.length || 0} palavra(s)-chave</p>}
+          {type === 'message' && <p className="mt-1 text-xs text-zinc-500">{data.mode === 'ai' ? 'Resposta com IA' : 'Mensagem predefinida'}</p>}
+        </div>
+      </div>
+      {type !== 'stop' && <Handle type="source" position={Position.Right} className="!h-3 !w-3 !border-2 !border-white !bg-[#C4191F]" />}
+    </div>
+  );
+}
+
+const nodeTypes = {
+  trigger: (props) => <FlowNode {...props} type="trigger" />,
+  condition: (props) => <FlowNode {...props} type="condition" />,
+  message: (props) => <FlowNode {...props} type="message" />,
+  stop: (props) => <FlowNode {...props} type="stop" />,
+};
+
+function PaletteButton({ icon: Icon, label, onClick, disabled }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className="flex w-full items-center gap-3 rounded-lg border border-zinc-200 bg-white px-3 py-2.5 text-left text-sm font-medium text-zinc-800 transition hover:border-zinc-400 hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-40"
+    >
+      <span className="rounded-md bg-zinc-100 p-1.5"><Icon className="h-4 w-4" /></span>
+      <span>{label}</span>
+      <Plus className="ml-auto h-3.5 w-3.5 text-zinc-400" />
+    </button>
+  );
+}
+
+export default function AutomationEditor() {
+  const { id: clientId, automationId } = useParams();
+  const navigate = useNavigate();
+  const { toast } = useToast();
+  const [automation, setAutomation] = useState(null);
+  const [channel, setChannel] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [selectedNodeId, setSelectedNodeId] = useState('');
+  const [validation, setValidation] = useState({ valid: false, errors: [] });
+  const [nodes, setNodes, onNodesChange] = useNodesState([]);
+  const [edges, setEdges, onEdgesChange] = useEdgesState([]);
+
+  useEffect(() => {
+    let active = true;
+
+    async function load() {
+      try {
+        const response = await base44.functions.invoke('getAccessibleWorkspace');
+        const workspace = response.data || {};
+        const nextAutomation = (workspace.automations || []).find(
+          (item) => item.id === automationId && item.client_id === clientId,
+        );
+        const nextChannel = (workspace.channels || []).find(
+          (item) => item.id === nextAutomation?.channel_id && item.client_id === clientId,
+        );
+
+        if (!nextAutomation || !nextChannel || !META_CHANNELS.has(nextChannel.channel_type)) {
+          throw new Error('Esta automação Meta não está disponível para esta conta.');
+        }
+
+        const graph = createLegacyGraph(nextAutomation);
+        if (!active) return;
+        setAutomation(nextAutomation);
+        setChannel(nextChannel);
+        setNodes(graph.nodes);
+        setEdges(graph.edges);
+        setValidation(validateGraph(graph));
+      } catch (error) {
+        toast({
+          title: 'Editor indisponível',
+          description: error.message,
+          variant: 'destructive',
+        });
+        navigate(`/client/${clientId}?tab=automations`, { replace: true });
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    load();
+    return () => { active = false; };
+  }, [automationId, clientId, navigate, setEdges, setNodes, toast]);
+
+  const selectedNode = useMemo(
+    () => nodes.find((node) => node.id === selectedNodeId) || null,
+    [nodes, selectedNodeId],
+  );
+
+  const onConnect = useCallback((connection) => {
+    if (!connection.source || !connection.target || connection.source === connection.target) return;
+    setEdges((currentEdges) => addEdge({ ...connection, type: 'smoothstep' }, currentEdges));
+  }, [setEdges]);
+
+  const updateSelectedNode = (patch) => {
+    if (!selectedNode) return;
+    setNodes((currentNodes) => currentNodes.map((node) => (
+      node.id === selectedNode.id
+        ? { ...node, data: { ...node.data, ...patch } }
+        : node
+    )));
+  };
+
+  const addNode = (type) => {
+    if (nodes.length >= 30) {
+      toast({ title: 'Limite do rascunho', description: 'Este editor aceita até 30 etapas.' });
+      return;
+    }
+    if (type === 'trigger' && nodes.some((node) => node.type === 'trigger')) {
+      toast({ title: 'Gatilho já existe', description: 'Cada fluxo pode possuir somente um gatilho.' });
+      return;
+    }
+
+    const node = createDraftNode(type, nodes.length);
+    if (!node) return;
+    setNodes((currentNodes) => [...currentNodes, node]);
+    setSelectedNodeId(node.id);
+  };
+
+  const removeSelectedNode = () => {
+    if (!selectedNode || selectedNode.type === 'trigger') return;
+    setNodes((currentNodes) => currentNodes.filter((node) => node.id !== selectedNode.id));
+    setEdges((currentEdges) => currentEdges.filter(
+      (edge) => edge.source !== selectedNode.id && edge.target !== selectedNode.id,
+    ));
+    setSelectedNodeId('');
+  };
+
+  const runValidation = () => {
+    const result = validateGraph({ nodes, edges });
+    setValidation(result);
+    toast({
+      title: result.valid ? 'Fluxo válido' : 'Fluxo ainda incompleto',
+      description: result.valid
+        ? 'O rascunho está estruturalmente correto, mas permanece desativado.'
+        : result.errors[0],
+      variant: result.valid ? undefined : 'destructive',
+    });
+    return result;
+  };
+
+  const saveDraft = async () => {
+    const result = runValidation();
+    setSaving(true);
+
+    try {
+      const nextConfig = buildVisualDraftConfig(automation.config || {}, {
+        nodes: result.graph.nodes,
+        edges: result.graph.edges,
+        viewport: automation.config?.visual_builder?.viewport,
+      });
+
+      await base44.functions.invoke('manageClientResource', {
+        action: 'update',
+        resource: 'automation',
+        client_id: clientId,
+        id: automation.id,
+        data: {
+          name: automation.name,
+          channel_id: automation.channel_id,
+          automation_type: automation.automation_type,
+          config: nextConfig,
+          status: 'pausada',
+        },
+      });
+
+      setAutomation((current) => ({
+        ...current,
+        config: nextConfig,
+        status: 'pausada',
+      }));
+      toast({
+        title: 'Rascunho salvo',
+        description: 'Execução Meta permanece desativada. Nenhuma mensagem foi enviada.',
+      });
+    } catch (error) {
+      toast({
+        title: 'Não foi possível salvar',
+        description: error.message,
+        variant: 'destructive',
+      });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (loading) {
+    return <div className="flex min-h-[60vh] items-center justify-center"><div className="h-8 w-8 animate-spin rounded-full border-4 border-zinc-200 border-t-[#C4191F]" /></div>;
+  }
+
+  if (!automation || !channel) return null;
+
+  return (
+    <div className="min-h-[calc(100vh-4rem)] bg-[#F5F5F5] p-4 lg:p-6">
+      <div className="mx-auto max-w-[1800px]">
+        <div className="mb-4 flex flex-col gap-4 rounded-xl border border-zinc-200 bg-white px-4 py-4 shadow-sm lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex items-start gap-3">
+            <Button variant="ghost" size="sm" asChild>
+              <Link to={`/client/${clientId}?tab=automations`}><ArrowLeft className="mr-2 h-4 w-4" /> Voltar</Link>
+            </Button>
+            <div className="border-l border-zinc-200 pl-4">
+              <p className="kesher-eyebrow">{channel.channel_type.replace('_page', '').replace('_', ' ')}</p>
+              <h1 className="mt-1 font-heading text-xl font-bold text-zinc-950">{automation.name}</h1>
+              <p className="mt-1 text-sm text-zinc-500">{channel.channel_name}</p>
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-900">
+              <ShieldAlert className="mr-1.5 h-3.5 w-3.5" /> Rascunho — execução desativada
+            </span>
+            <Button variant="outline" onClick={runValidation}><CheckCircle2 className="mr-2 h-4 w-4" /> Validar</Button>
+            <Button onClick={saveDraft} disabled={saving}><Save className="mr-2 h-4 w-4" /> {saving ? 'Salvando...' : 'Salvar rascunho'}</Button>
+          </div>
+        </div>
+
+        <div className="mb-4 rounded-xl border border-zinc-300 bg-zinc-950 px-4 py-3 text-sm text-white">
+          Este editor não envia mensagens, não ativa webhooks e não altera a integração Meta. Ele salva somente um rascunho pausado.
+        </div>
+
+        <div className="grid min-h-[720px] gap-4 xl:grid-cols-[240px_minmax(0,1fr)_320px]">
+          <Card className="h-fit space-y-3 p-4">
+            <div>
+              <p className="kesher-eyebrow">Etapas</p>
+              <h2 className="mt-1 font-heading text-base font-bold">Montar fluxo</h2>
+            </div>
+            <PaletteButton icon={Zap} label="Gatilho" onClick={() => addNode('trigger')} disabled={nodes.some((node) => node.type === 'trigger')} />
+            <PaletteButton icon={GitBranch} label="Condição" onClick={() => addNode('condition')} />
+            <PaletteButton icon={MessageSquare} label="Mensagem" onClick={() => addNode('message')} />
+            <PaletteButton icon={CircleStop} label="Encerramento" onClick={() => addNode('stop')} />
+            <div className="border-t border-zinc-200 pt-3 text-xs text-zinc-500">
+              Conecte as etapas pelos pontos laterais. Limite: 30 etapas e 40 conexões.
+            </div>
+          </Card>
+
+          <Card className="relative min-h-[720px] overflow-hidden bg-[#FAFAFA]">
+            <ReactFlow
+              nodes={nodes}
+              edges={edges}
+              nodeTypes={nodeTypes}
+              onNodesChange={onNodesChange}
+              onEdgesChange={onEdgesChange}
+              onConnect={onConnect}
+              onNodeClick={(_, node) => setSelectedNodeId(node.id)}
+              onPaneClick={() => setSelectedNodeId('')}
+              fitView
+              minZoom={0.25}
+              maxZoom={2}
+              defaultEdgeOptions={{ type: 'smoothstep', animated: false, style: { stroke: '#52525b', strokeWidth: 2 } }}
+              colorMode="light"
+            >
+              <Background color="#d4d4d8" gap={24} size={1} />
+              <MiniMap
+                nodeColor={(node) => node.type === 'trigger' || node.type === 'message' ? '#C4191F' : '#27272a'}
+                maskColor="rgba(250,250,250,0.75)"
+              />
+              <Controls />
+            </ReactFlow>
+          </Card>
+
+          <div className="space-y-4">
+            <Card className="p-4">
+              <p className="kesher-eyebrow">Configuração</p>
+              <h2 className="mt-1 font-heading text-base font-bold">{selectedNode ? 'Editar etapa' : 'Selecione uma etapa'}</h2>
+
+              {!selectedNode ? (
+                <p className="mt-4 text-sm text-zinc-500">Clique em uma etapa no canvas para editar seu conteúdo.</p>
+              ) : (
+                <div className="mt-4 space-y-4">
+                  <div>
+                    <Label>Título da etapa</Label>
+                    <Input value={selectedNode.data.label || ''} onChange={(event) => updateSelectedNode({ label: event.target.value })} maxLength={120} />
+                  </div>
+
+                  {selectedNode.type === 'trigger' && (
+                    <div>
+                      <Label>Evento recebido</Label>
+                      <Select value={selectedNode.data.trigger || 'comment'} onValueChange={(value) => updateSelectedNode({ trigger: value })}>
+                        <SelectTrigger><SelectValue /></SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="comment">Comentário</SelectItem>
+                          <SelectItem value="message">Mensagem/Direct</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
+
+                  {selectedNode.type === 'condition' && (
+                    <>
+                      <div>
+                        <Label>Correspondência</Label>
+                        <Select value={selectedNode.data.match || 'contains'} onValueChange={(value) => updateSelectedNode({ match: value })}>
+                          <SelectTrigger><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="contains">Contém</SelectItem>
+                            <SelectItem value="exact">É exatamente</SelectItem>
+                            <SelectItem value="startsWith">Começa com</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div>
+                        <Label>Palavras-chave</Label>
+                        <Input
+                          value={(selectedNode.data.keywords || []).join(', ')}
+                          onChange={(event) => updateSelectedNode({
+                            keywords: event.target.value.split(',').map((value) => value.trim()).filter(Boolean).slice(0, 20),
+                          })}
+                          placeholder="preço, catálogo, orçamento"
+                        />
+                      </div>
+                    </>
+                  )}
+
+                  {selectedNode.type === 'message' && (
+                    <>
+                      <div>
+                        <Label>Modo</Label>
+                        <Select value={selectedNode.data.mode || 'template'} onValueChange={(value) => updateSelectedNode({ mode: value })}>
+                          <SelectTrigger><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="template">Mensagem predefinida</SelectItem>
+                            <SelectItem value="ai">Gerar com IA</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div>
+                        <Label>Entrega futura</Label>
+                        <Select value={selectedNode.data.delivery || 'message'} onValueChange={(value) => updateSelectedNode({ delivery: value })}>
+                          <SelectTrigger><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="public_reply">Resposta pública</SelectItem>
+                            <SelectItem value="private_reply">Direct pelo comentário</SelectItem>
+                            <SelectItem value="message">Mensagem/Direct</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      {selectedNode.data.mode === 'ai' ? (
+                        <div>
+                          <Label>Tom</Label>
+                          <Select value={selectedNode.data.tone || 'amigavel'} onValueChange={(value) => updateSelectedNode({ tone: value })}>
+                            <SelectTrigger><SelectValue /></SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="amigavel">Amigável</SelectItem>
+                              <SelectItem value="profissional">Profissional</SelectItem>
+                              <SelectItem value="casual">Casual</SelectItem>
+                              <SelectItem value="formal">Formal</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      ) : (
+                        <div>
+                          <Label>Mensagem</Label>
+                          <Textarea
+                            value={selectedNode.data.text || ''}
+                            onChange={(event) => updateSelectedNode({ text: event.target.value })}
+                            rows={6}
+                            maxLength={1200}
+                            placeholder="Escreva a resposta..."
+                          />
+                        </div>
+                      )}
+                    </>
+                  )}
+
+                  {selectedNode.type !== 'trigger' && (
+                    <Button variant="outline" className="w-full text-destructive hover:text-destructive" onClick={removeSelectedNode}>
+                      <Trash2 className="mr-2 h-4 w-4" /> Remover etapa
+                    </Button>
+                  )}
+                </div>
+              )}
+            </Card>
+
+            <Card className="p-4">
+              <div className="flex items-center gap-2">
+                {validation.valid ? <CheckCircle2 className="h-5 w-5 text-emerald-600" /> : <Bot className="h-5 w-5 text-[#C4191F]" />}
+                <h2 className="font-heading text-sm font-bold">{validation.valid ? 'Estrutura válida' : 'Validação do rascunho'}</h2>
+              </div>
+              {validation.valid ? (
+                <p className="mt-2 text-sm text-zinc-600">O fluxo possui gatilho e caminho até o encerramento.</p>
+              ) : (
+                <ul className="mt-3 space-y-2 text-sm text-zinc-600">
+                  {validation.errors.slice(0, 5).map((error) => <li key={error}>• {error}</li>)}
+                </ul>
+              )}
+            </Card>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
