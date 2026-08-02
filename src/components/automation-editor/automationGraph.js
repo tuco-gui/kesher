@@ -219,6 +219,80 @@ export function createLegacyGraph(automation = {}) {
     return sanitizeGraph({ nodes, edges, viewport: { x: 0, y: 0, zoom: 0.8 } });
   }
 
+  if (['comment-dm', 'follower-gate'].includes(config.template_id)) {
+    const keywords = Array.isArray(config.keywords) && config.keywords.length
+      ? config.keywords
+      : ['quero'];
+    const followerGate = config.template_id === 'follower-gate';
+    const nodes = [
+      {
+        id: 'trigger-comment-template',
+        type: 'trigger',
+        position: { x: 40, y: 180 },
+        data: {
+          label: 'Comentário em publicação ou Reel',
+          trigger: 'comment_any',
+          content_id: '',
+          keywords,
+        },
+      },
+      {
+        id: 'condition-comment-template',
+        type: 'condition',
+        position: { x: 340, y: 180 },
+        data: {
+          label: followerGate ? 'Verificar palavra-chave e seguidor' : 'Verificar palavra-chave',
+          match: 'contains',
+          keywords,
+        },
+      },
+      {
+        id: 'message-public-template',
+        type: 'message',
+        position: { x: 640, y: 100 },
+        data: {
+          label: 'Responder comentário uma vez',
+          mode: 'template',
+          text: 'Te enviei as informações no Direct.',
+          tone: 'amigavel',
+          delivery: 'public_reply',
+        },
+      },
+      {
+        id: 'message-private-template',
+        type: 'message',
+        position: { x: 940, y: 180 },
+        data: {
+          label: followerGate ? 'Entregar o brinde no Direct' : 'Enviar informações no Direct',
+          mode: 'template',
+          text: followerGate
+            ? 'Obrigado por acompanhar o perfil. Aqui está o conteúdo prometido.'
+            : 'Olá! Aqui estão as informações que você pediu.',
+          tone: 'amigavel',
+          delivery: 'private_reply',
+        },
+      },
+      ...(followerGate ? [{
+        id: 'tag-follower-template',
+        type: 'tag',
+        position: { x: 1240, y: 100 },
+        data: { label: 'Registrar conversão', value: 'seguidor_brinde_entregue' },
+      }] : []),
+      {
+        id: 'stop-comment-template',
+        type: 'stop',
+        position: { x: followerGate ? 1540 : 1240, y: 180 },
+        data: { label: 'Encerrar automação' },
+      },
+    ];
+    const edges = nodes.slice(0, -1).map((node, index) => ({
+      id: edgeId(node.id, nodes[index + 1].id, index),
+      source: node.id,
+      target: nodes[index + 1].id,
+    }));
+    return sanitizeGraph({ nodes, edges, viewport: { x: 0, y: 0, zoom: 0.72 } });
+  }
+
   const isMessageTrigger = automation.automation_type === 'dm_welcome'
     || (automation.automation_type === 'keyword_trigger' && config.trigger_event === 'message');
   const hasKeywords = automation.automation_type === 'keyword_trigger';
