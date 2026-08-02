@@ -1,6 +1,6 @@
 // @ts-nocheck
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import {
   addEdge,
   Background,
@@ -102,6 +102,7 @@ function PaletteButton({ icon: Icon, label, onClick, disabled = false }) {
 export default function AutomationEditor() {
   const { id: clientId, automationId } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
   const { toast } = useToast();
   const [automation, setAutomation] = useState(null);
   const [channel, setChannel] = useState(null);
@@ -113,7 +114,7 @@ export default function AutomationEditor() {
   const [simulationText, setSimulationText] = useState('');
   const [simulationResult, setSimulationResult] = useState(null);
   const [restoredVersion, setRestoredVersion] = useState(null);
-  const [builderMode, setBuilderMode] = useState('flow');
+  const [builderMode, setBuilderMode] = useState(location.state?.builderMode === 'basic' ? 'basic' : 'flow');
   const [previewOpen, setPreviewOpen] = useState(false);
   const [actionsOpen, setActionsOpen] = useState(false);
   const [graphViewport, setGraphViewport] = useState({ x: 0, y: 0, zoom: 1 });
