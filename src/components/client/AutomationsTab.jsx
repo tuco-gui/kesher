@@ -345,6 +345,13 @@ export default function AutomationsTab({ clientId, channels = [] }) {
         </div>
       )}
 
+      <AutomationTemplateGallery
+        open={galleryOpen}
+        onOpenChange={setGalleryOpen}
+        channels={channels}
+        onSelect={openTemplate}
+      />
+
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
           <DialogHeader><DialogTitle>{editTarget ? 'Editar automação' : 'Nova automação'}</DialogTitle></DialogHeader>
