@@ -72,12 +72,12 @@ export default async function(req: Request) {
     if (action === 'update') {
       const currentConfig = current.config || {};
       const nextConfig = data.config || currentConfig;
-      const attemptsVisualDraftActivation = resource === 'automation'
-        && data.status === 'ativa'
+      const isVisualDraft = resource === 'automation'
         && (currentConfig.editor_mode === 'visual_draft'
           || currentConfig.execution_enabled === false
           || nextConfig.editor_mode === 'visual_draft'
           || nextConfig.execution_enabled === false);
+      const attemptsVisualDraftActivation = isVisualDraft && data.status === 'ativa';
 
       if (attemptsVisualDraftActivation) {
         return Response.json({
@@ -87,6 +87,17 @@ export default async function(req: Request) {
       }
 
       let updateData = { ...data };
+      if (isVisualDraft) {
+        updateData = {
+          ...updateData,
+          status: 'pausada',
+          config: {
+            ...nextConfig,
+            execution_enabled: false,
+            editor_mode: 'visual_draft',
+          },
+        };
+      }
       if (resource === 'integration') {
         updateData = { ...updateData, credentials: { ...(current.credentials || {}), ...(updateData.credentials || {}) } };
       }
