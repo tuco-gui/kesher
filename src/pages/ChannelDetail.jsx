@@ -207,7 +207,7 @@ export default function ChannelDetail() {
   if (!channel) return <div className="py-12 text-center text-muted-foreground">Canal não encontrado.</div>;
 
   if (metaTypes.includes(channel.channel_type)) {
-    return <MetaChannelView channel={channel} client={client} onBack={() => navigate(`/client/${id}`)} onCreateAutomation={() => navigate(`/client/${id}/automations?channel=${channel.id}`)} />;
+    return <MetaChannelView channel={channel} client={client} onBack={() => navigate(`/client/${id}`)} onCreateAutomation={() => navigate(`/client/${id}?tab=automations&channel=${channel.id}`)} />;
   }
 
   return (
