@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
 import { Button } from '@/components/ui/button';
@@ -19,6 +19,7 @@ import { useToast } from '@/components/ui/use-toast';
 export default function ClientDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { user } = useAuth();
   const isAgencyAdmin = user?.role === 'admin' && (!user.account_role || user.account_role === 'agency_owner');
   const { toast } = useToast();
@@ -59,7 +60,7 @@ export default function ClientDetail() {
     <div>
       <Button variant="ghost" onClick={() => navigate('/clients')} className="mb-4 -ml-2"><ArrowLeft className="w-4 h-4 mr-2" /> Voltar</Button>
       <div className="flex items-center gap-3 mb-6"><h1 className="text-2xl font-bold tracking-tight">{client.name}</h1><StatusBadge status={client.status} />{isAgencyAdmin && <Button variant="ghost" size="sm" onClick={() => { setEditName(client.name); setEditOpen(true); }}><Pencil className="w-4 h-4" /></Button>}</div>
-      <Tabs defaultValue="overview"><TabsList><TabsTrigger value="overview">Visão Geral</TabsTrigger><TabsTrigger value="channels">Canais</TabsTrigger><TabsTrigger value="integrations">Integrações</TabsTrigger><TabsTrigger value="automations">Automações</TabsTrigger>{canManageMembers && <TabsTrigger value="users">Usuários</TabsTrigger>}</TabsList>
+      <Tabs defaultValue={searchParams.get('tab') || 'overview'}><TabsList><TabsTrigger value="overview">Visão Geral</TabsTrigger><TabsTrigger value="channels">Canais</TabsTrigger><TabsTrigger value="integrations">Integrações</TabsTrigger><TabsTrigger value="automations">Automações</TabsTrigger>{canManageMembers && <TabsTrigger value="users">Usuários</TabsTrigger>}</TabsList>
         <TabsContent value="overview" className="mt-6"><OverviewTab clientId={id} /></TabsContent>
         <TabsContent value="channels" className="mt-6"><ChannelsTab clientId={id} /></TabsContent>
         <TabsContent value="integrations" className="mt-6"><IntegrationsTab clientId={id} /></TabsContent>
