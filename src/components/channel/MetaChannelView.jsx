@@ -1,74 +1,106 @@
+import { useEffect, useState } from 'react';
+import { base44 } from '@/api/base44Client';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import {
+  AlertCircle,
   ArrowLeft,
+  BarChart3,
   CheckCircle2,
-  CircleDashed,
   Facebook,
   Instagram,
+  Loader2,
   MessageCircle,
   MessageSquare,
-  ShieldCheck,
-  Webhook,
+  RefreshCw,
+  Sparkles,
 } from 'lucide-react';
 
 const channelMeta = {
   facebook_page: {
     label: 'Facebook',
     icon: Facebook,
-    inboxTitle: 'Comentários da Página',
-    inboxDescription: 'Os comentários aparecerão aqui quando a captura de eventos Meta estiver configurada.',
+    reportTitle: 'Desempenho da Página',
   },
   instagram: {
     label: 'Instagram',
     icon: Instagram,
-    inboxTitle: 'Comentários e mensagens do Instagram',
-    inboxDescription: 'O perfil está conectado. A próxima etapa é ativar a captura segura de comentários e mensagens.',
+    reportTitle: 'Desempenho e Direct do Instagram',
   },
   messenger: {
     label: 'Messenger',
     icon: MessageCircle,
-    inboxTitle: 'Conversas do Messenger',
-    inboxDescription: 'A Página está conectada. As conversas aparecerão após a assinatura dos eventos do Messenger.',
+    reportTitle: 'Conversas do Messenger',
   },
 };
 
-function StatusItem({ complete, icon: Icon, title, description }) {
+const metricLabels = {
+  posts: 'Publicações',
+  followers: 'Seguidores',
+  comments: 'Comentários',
+  engagement: 'Engajamentos',
+  conversations: 'Conversas',
+  messages: 'Mensagens',
+};
+
+function MetricCard({ label, value }) {
   return (
-    <div className="flex items-start gap-3 rounded-xl border bg-card p-4">
-      <div className={`mt-0.5 rounded-full p-1.5 ${complete ? 'bg-emerald-50 text-emerald-700' : 'bg-muted text-muted-foreground'}`}>
-        {complete ? <CheckCircle2 className="h-4 w-4" /> : <Icon className="h-4 w-4" />}
-      </div>
-      <div>
-        <p className="font-heading text-sm font-semibold">{title}</p>
-        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{description}</p>
-      </div>
-    </div>
+    <Card className="p-5">
+      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</p>
+      <p className="mt-2 font-heading text-2xl font-bold">{value ?? '—'}</p>
+    </Card>
   );
 }
 
-export default function MetaChannelView({ channel, client, onBack }) {
+export default function MetaChannelView({ channel, client, onBack, onCreateAutomation }) {
+  const [report, setReport] = useState(null);
+  const [loadingReport, setLoadingReport] = useState(true);
+  const [reportError, setReportError] = useState('');
+
   const meta = channelMeta[channel.channel_type] || {
     label: channel.channel_type,
     icon: MessageSquare,
-    inboxTitle: 'Atividade do canal',
-    inboxDescription: 'Os eventos deste canal aparecerão aqui quando a captura estiver ativa.',
+    reportTitle: 'Relatório do canal',
   };
   const Icon = meta.icon;
   const config = channel.config || {};
-  const isConnected = channel.status === 'ativo' && Boolean(config.external_account_id);
-  const hasSelectedAsset = channel.channel_type === 'instagram'
-    ? Boolean(config.instagram_user_id)
-    : Boolean(config.page_id);
   const identity = channel.channel_type === 'instagram'
     ? (config.instagram_username ? `@${config.instagram_username}` : 'Perfil não identificado')
     : (config.page_name || 'Página não identificada');
 
+  const loadReport = async () => {
+    setLoadingReport(true);
+    setReportError('');
+    try {
+      const response = await base44.functions.invoke('getMetaChannelReport', { channel_id: channel.id });
+      const data = response.data || {};
+      if (data.error) throw new Error(data.error);
+      setReport(data);
+    } catch (error) {
+      const details = error?.response?.data || error?.data || {};
+      setReportError(details.error || error.message || 'Não foi possível carregar o relatório deste canal.');
+      setReport(null);
+    } finally {
+      setLoadingReport(false);
+    }
+  };
+
+  useEffect(() => {
+    loadReport();
+  }, [channel.id]);
+
+  const metrics = Object.entries(report?.metrics || {}).filter(([, value]) => value !== null && value !== undefined);
+
   return (
     <div className="space-y-6">
-      <Button variant="ghost" onClick={onBack} className="-ml-2">
-        <ArrowLeft className="mr-2 h-4 w-4" /> Voltar
-      </Button>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Button variant="ghost" onClick={onBack} className="-ml-2">
+          <ArrowLeft className="mr-2 h-4 w-4" /> Voltar
+        </Button>
+        <Button onClick={onCreateAutomation}>
+          <Sparkles className="mr-2 h-4 w-4" /> Nova automação para este canal
+        </Button>
+      </div>
 
       <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
         <div className="flex items-start gap-3">
@@ -76,81 +108,96 @@ export default function MetaChannelView({ channel, client, onBack }) {
             <Icon className="h-6 w-6 text-primary" />
           </div>
           <div>
-            <p className="kesher-eyebrow">Canal conectado</p>
+            <p className="kesher-eyebrow">{meta.label}</p>
             <h1 className="mt-1 text-2xl font-bold">{channel.channel_name}</h1>
             <p className="mt-1 text-sm text-muted-foreground">
-              {meta.label}{client ? ` · ${client.name}` : ''}
+              {identity}{client ? ` · Cliente: ${client.name}` : ''}
             </p>
           </div>
         </div>
-        <span className={`inline-flex w-fit items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${
-          isConnected
-            ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-            : 'border-amber-200 bg-amber-50 text-amber-800'
-        }`}>
-          {isConnected ? <CheckCircle2 className="h-3.5 w-3.5" /> : <CircleDashed className="h-3.5 w-3.5" />}
-          {isConnected ? 'Conectado' : 'Configuração incompleta'}
+        <span className="inline-flex w-fit items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">
+          <CheckCircle2 className="h-3.5 w-3.5" /> {channel.status}
         </span>
       </section>
 
-      <div className="grid gap-4 md:grid-cols-3">
-        <Card className="p-5">
-          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Plataforma</p>
-          <p className="mt-2 font-heading font-semibold">{meta.label}</p>
-        </Card>
-        <Card className="p-5">
-          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-            {channel.channel_type === 'instagram' ? 'Perfil profissional' : 'Página vinculada'}
-          </p>
-          <p className="mt-2 truncate font-heading font-semibold">{identity}</p>
-        </Card>
-        <Card className="p-5">
-          <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Situação</p>
-          <p className="mt-2 font-heading font-semibold">
-            {isConnected ? 'Autorização preservada' : 'Revisão necessária'}
-          </p>
-        </Card>
-      </div>
-
       <section>
-        <div className="mb-3">
-          <p className="kesher-eyebrow">Diagnóstico da integração</p>
-          <h2 className="mt-1 text-lg font-bold">Etapas para receber interações</h2>
+        <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="kesher-eyebrow">Relatório do canal</p>
+            <h2 className="mt-1 text-xl font-bold">{meta.reportTitle}</h2>
+          </div>
+          <Button variant="outline" size="sm" onClick={loadReport} disabled={loadingReport}>
+            <RefreshCw className={`mr-2 h-4 w-4 ${loadingReport ? 'animate-spin' : ''}`} />
+            Atualizar relatório
+          </Button>
         </div>
-        <div className="grid gap-3 lg:grid-cols-3">
-          <StatusItem
-            complete={isConnected}
-            icon={ShieldCheck}
-            title="Conta autorizada"
-            description={isConnected ? 'A autorização e o canal foram preservados.' : 'A autorização Meta precisa ser revisada.'}
-          />
-          <StatusItem
-            complete={hasSelectedAsset}
-            icon={Icon}
-            title="Ativo selecionado"
-            description={hasSelectedAsset ? identity : 'Selecione a Página ou o perfil profissional deste canal.'}
-          />
-          <StatusItem
-            complete={false}
-            icon={Webhook}
-            title="Eventos e caixa de entrada"
-            description="A captura de comentários e mensagens ainda precisa ser ativada e validada."
-          />
-        </div>
-      </section>
 
-      <Card className="border-dashed p-8 text-center sm:p-12">
-        <div className="flex flex-col items-center gap-3">
-          <div className="rounded-full bg-muted p-3">
-            <MessageSquare className="h-6 w-6 text-muted-foreground" />
-          </div>
-          <h2 className="text-lg font-semibold">{meta.inboxTitle}</h2>
-          <p className="max-w-lg text-sm leading-relaxed text-muted-foreground">{meta.inboxDescription}</p>
-          <div className="mt-2 rounded-lg border bg-muted/40 px-4 py-3 text-left text-xs text-muted-foreground">
-            Nenhuma resposta automática será enviada até a caixa de entrada ser validada e a automação ser aprovada.
-          </div>
-        </div>
-      </Card>
+        {loadingReport ? (
+          <Card className="flex items-center justify-center gap-2 p-12 text-sm text-muted-foreground">
+            <Loader2 className="h-5 w-5 animate-spin" /> Consultando dados da Meta...
+          </Card>
+        ) : reportError ? (
+          <Card className="border-amber-200 bg-amber-50 p-5 text-amber-900">
+            <div className="flex items-start gap-3">
+              <AlertCircle className="mt-0.5 h-5 w-5 shrink-0" />
+              <div>
+                <h3 className="font-semibold">Relatório indisponível</h3>
+                <p className="mt-1 text-sm">{reportError}</p>
+                <p className="mt-2 text-xs">Reconecte a integração Meta e confirme as permissões específicas deste canal.</p>
+              </div>
+            </div>
+          </Card>
+        ) : (
+          <>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {metrics.map(([key, value]) => (
+                <MetricCard key={key} label={metricLabels[key] || key} value={value} />
+              ))}
+            </div>
+
+            {(report?.notices || []).map((notice) => (
+              <div key={notice} className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                {notice}
+              </div>
+            ))}
+
+            <Card className="mt-4 overflow-hidden">
+              <div className="border-b px-5 py-4">
+                <h3 className="font-heading font-semibold">
+                  {channel.channel_type === 'messenger' ? 'Conversas recentes' : 'Conteúdo recente'}
+                </h3>
+              </div>
+              {(report?.items || []).length ? (
+                <div className="divide-y">
+                  {report.items.map((item) => (
+                    <div key={item.id} className="flex flex-col gap-2 px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium">{item.text}</p>
+                        <p className="mt-1 text-xs text-muted-foreground">
+                          {item.occurred_at ? new Date(item.occurred_at).toLocaleString('pt-BR') : 'Data não informada'}
+                        </p>
+                      </div>
+                      <div className="flex gap-3 text-xs text-muted-foreground">
+                        {item.comments !== undefined && <span>{item.comments} comentários</span>}
+                        {item.reactions !== undefined && <span>{item.reactions} reações</span>}
+                        {item.messages !== undefined && <span>{item.messages} mensagens</span>}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="flex flex-col items-center gap-3 p-10 text-center">
+                  <BarChart3 className="h-7 w-7 text-muted-foreground" />
+                  <p className="text-sm font-medium">Nenhum dado retornado neste período.</p>
+                  <p className="max-w-md text-xs text-muted-foreground">
+                    Isso pode indicar ausência real de atividade ou uma permissão específica ainda não concedida.
+                  </p>
+                </div>
+              )}
+            </Card>
+          </>
+        )}
+      </section>
     </div>
   );
 }
