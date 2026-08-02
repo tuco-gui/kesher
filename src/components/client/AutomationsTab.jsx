@@ -77,6 +77,7 @@ export default function AutomationsTab({ clientId, channels = [] }) {
   const [loading, setLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [galleryOpen, setGalleryOpen] = useState(false);
+  const [activeSection, setActiveSection] = useState('automations');
   const [editTarget, setEditTarget] = useState(null);
   const [name, setName] = useState('');
   const [channelId, setChannelId] = useState('');
@@ -292,7 +293,25 @@ export default function AutomationsTab({ clientId, channels = [] }) {
         <Button onClick={openAdd} disabled={!channels.length}><Plus className="mr-2 h-4 w-4" /> Nova automação</Button>
       </div>
 
-      {loading ? (
+      <div className="mb-6 flex flex-wrap gap-2 rounded-xl border border-zinc-200 bg-zinc-50 p-2">
+        <Button variant={activeSection === 'automations' ? 'default' : 'ghost'} onClick={() => setActiveSection('automations')}>Minhas automações</Button>
+        <Button variant={activeSection === 'basic' ? 'default' : 'ghost'} onClick={() => setActiveSection('basic')}>Básico</Button>
+        <Button variant={activeSection === 'sequences' ? 'default' : 'ghost'} onClick={() => setActiveSection('sequences')}>Sequências</Button>
+      </div>
+
+      {activeSection === 'basic' ? (
+        <div className="grid gap-4 md:grid-cols-2">
+          {[
+            ['Cumprimentar novos seguidores', 'Envie uma primeira mensagem quando o canal permitir este gatilho.'],
+            ['Iniciadores de conversa', 'Configure perguntas frequentes para facilitar o primeiro contato.'],
+            ['Palavras-chave', 'Inicie fluxos quando uma palavra ou frase for recebida.'],
+            ['Resposta padrão', 'Defina uma resposta segura quando nenhuma regra específica corresponder.'],
+            ['Menu principal', 'Organize atalhos permanentes para informações e fluxos importantes.'],
+          ].map(([title, description]) => <Card key={title} className="p-5"><p className="kesher-eyebrow">Automação básica</p><h3 className="mt-2 font-heading text-base font-bold">{title}</h3><p className="mt-2 min-h-12 text-sm text-muted-foreground">{description}</p><Button variant="outline" className="mt-4" onClick={openAdd}>Configurar</Button></Card>)}
+        </div>
+      ) : activeSection === 'sequences' ? (
+        <Card className="overflow-hidden"><div className="flex items-center justify-between border-b p-5"><div><h3 className="font-heading text-lg font-bold">Sequências</h3><p className="mt-1 text-sm text-muted-foreground">Séries programadas de mensagens para contatos inscritos.</p></div><Button onClick={openAdd}><Plus className="mr-2 h-4 w-4" /> Nova sequência</Button></div><div className="grid grid-cols-[minmax(0,1fr)_100px_100px_120px_100px] gap-3 border-b bg-zinc-50 px-5 py-3 text-xs font-semibold text-zinc-500"><span>Nome</span><span>Assinantes</span><span>Mensagens</span><span>Taxa de abertura</span><span>CTR</span></div><div className="grid grid-cols-[minmax(0,1fr)_100px_100px_120px_100px] gap-3 px-5 py-5 text-sm"><span className="font-semibold">Nenhuma sequência configurada</span><span>0</span><span>0</span><span>—</span><span>—</span></div></Card>
+      ) : loading ? (
         <div className="py-12 text-center text-muted-foreground">Carregando...</div>
       ) : renderedAutomations.length === 0 ? (
         <Card className="p-12 text-center text-muted-foreground">Nenhuma automação configurada.</Card>
