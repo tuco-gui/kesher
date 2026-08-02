@@ -437,7 +437,7 @@ export default function AutomationEditor() {
                   {selectedNode.type === 'trigger' && (
                     <div>
                       <Label>Evento recebido</Label>
-                      <Select value={selectedNode.data.trigger || 'comment'} onValueChange={(value) => updateSelectedNode({ trigger: value })}>
+                      <Select value={selectedNode.data.trigger === 'comment' ? 'comment_any' : selectedNode.data.trigger === 'message' ? 'default_reply' : selectedNode.data.trigger || 'comment_any'} onValueChange={(value) => updateSelectedNode({ trigger: value })}>
                         <SelectTrigger><SelectValue /></SelectTrigger>
                         <SelectContent>
                           <SelectItem value="comment">Comentário</SelectItem>
