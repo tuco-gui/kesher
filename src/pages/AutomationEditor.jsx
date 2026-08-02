@@ -13,7 +13,7 @@ import {
   useNodesState,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { ArrowLeft, Bot, CheckCircle2, CircleStop, FlaskConical, GitBranch, History, MessageSquare, Plus, RotateCcw, Save, ShieldAlert, Trash2, Zap } from 'lucide-react';
+import { ArrowLeft, Bot, CheckCircle2, CircleStop, Copy, Eye, FlaskConical, GitBranch, History, LayoutList, MessageSquare, MoreVertical, Plus, RotateCcw, Save, ShieldAlert, Trash2, Workflow, Zap } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -113,6 +113,9 @@ export default function AutomationEditor() {
   const [simulationText, setSimulationText] = useState('');
   const [simulationResult, setSimulationResult] = useState(null);
   const [restoredVersion, setRestoredVersion] = useState(null);
+  const [builderMode, setBuilderMode] = useState('flow');
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [actionsOpen, setActionsOpen] = useState(false);
   const [graphViewport, setGraphViewport] = useState({ x: 0, y: 0, zoom: 1 });
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState([]);
@@ -322,6 +325,16 @@ export default function AutomationEditor() {
             <span className="inline-flex items-center rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-900">
               <ShieldAlert className="mr-1.5 h-3.5 w-3.5" /> Rascunho — execução desativada
             </span>
+            <div className="inline-flex rounded-lg border border-zinc-200 bg-zinc-50 p-1">
+              <Button size="sm" variant={builderMode === 'basic' ? 'default' : 'ghost'} onClick={() => setBuilderMode('basic')}><LayoutList className="mr-2 h-4 w-4" /> Básico</Button>
+              <Button size="sm" variant={builderMode === 'flow' ? 'default' : 'ghost'} onClick={() => setBuilderMode('flow')}><Workflow className="mr-2 h-4 w-4" /> Fluxos</Button>
+            </div>
+            <Button variant="outline" onClick={() => setPreviewOpen((value) => !value)}><Eye className="mr-2 h-4 w-4" /> Visualização</Button>
+            <Button disabled title="Publicação será liberada após homologação do runtime Meta">Publicar</Button>
+            <div className="relative">
+              <Button variant="outline" size="icon" onClick={() => setActionsOpen((value) => !value)} aria-label="Mais ações"><MoreVertical className="h-4 w-4" /></Button>
+              {actionsOpen && <div className="absolute right-0 top-11 z-40 w-60 rounded-xl border border-zinc-200 bg-white p-2 shadow-xl"><button type="button" className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-zinc-100"><Copy className="h-4 w-4" /> Duplicar rascunho</button><button type="button" className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-zinc-100"><Workflow className="h-4 w-4" /> Converter canal</button><button type="button" className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm hover:bg-zinc-100"><Copy className="h-4 w-4" /> Copiar para outro cliente</button><div className="my-1 border-t" /><button type="button" className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left text-sm text-zinc-400" disabled><RotateCcw className="h-4 w-4" /> Reverter para publicado</button></div>}
+            </div>
             <Button variant="outline" onClick={runValidation}><CheckCircle2 className="mr-2 h-4 w-4" /> Validar</Button>
             <Button onClick={saveDraft} disabled={saving}><Save className="mr-2 h-4 w-4" /> {saving ? 'Salvando...' : 'Salvar rascunho'}</Button>
           </div>
@@ -350,6 +363,12 @@ export default function AutomationEditor() {
           </Card>
 
           <Card className="relative min-h-[720px] overflow-hidden bg-[#FAFAFA]">
+            {builderMode === 'basic' ? (
+              <div className="grid h-[720px] grid-cols-[280px_minmax(0,1fr)]">
+                <aside className="overflow-y-auto border-r border-zinc-200 bg-white p-4"><p className="kesher-eyebrow">Etapas da comunicação</p><div className="mt-4 space-y-2">{nodes.map((node, index) => <button key={node.id} type="button" onClick={() => setSelectedNodeId(node.id)} className={`w-full rounded-xl border p-3 text-left ${selectedNodeId === node.id ? 'border-[#C4191F] bg-red-50' : 'border-zinc-200 bg-white'}`}><p className="text-xs font-semibold text-zinc-500">Etapa {index + 1}</p><p className="mt-1 text-sm font-bold text-zinc-900">{node.data.label}</p></button>)}</div><Button variant="outline" className="mt-3 w-full" onClick={() => addNode('message')}><Plus className="mr-2 h-4 w-4" /> Criar nova etapa</Button></aside>
+                <div className="flex items-center justify-center bg-zinc-100 p-8"><div className="w-full max-w-sm rounded-[2.5rem] border-[10px] border-zinc-900 bg-white p-6 shadow-xl"><div className="mx-auto mb-8 h-5 w-28 rounded-full bg-zinc-900" />{nodes.filter((node) => node.type === 'message').length ? <div className="space-y-3">{nodes.filter((node) => node.type === 'message').map((node) => <div key={node.id} className="mr-8 rounded-2xl rounded-tl-sm bg-zinc-100 p-4 text-sm">{node.data.mode === 'ai' ? 'Resposta gerada com IA' : node.data.text || 'Configure esta mensagem'}</div>)}</div> : <p className="text-center text-sm text-zinc-400">Adicione uma mensagem para visualizar a conversa.</p>}</div></div>
+              </div>
+            ) : (
             <ReactFlow
               nodes={nodes}
               edges={edges}
@@ -374,6 +393,8 @@ export default function AutomationEditor() {
               />
               <Controls />
             </ReactFlow>
+            )}
+            {previewOpen && <div className="absolute inset-y-4 right-4 z-30 w-80 rounded-2xl border border-zinc-200 bg-white p-4 shadow-2xl"><div className="flex items-center justify-between"><h3 className="font-heading font-bold">Visualização</h3><Button variant="ghost" size="sm" onClick={() => setPreviewOpen(false)}>Fechar</Button></div><div className="mt-6 rounded-[2rem] border-8 border-zinc-900 p-5"><div className="space-y-3">{nodes.filter((node) => node.type === 'message').map((node) => <div key={node.id} className="rounded-2xl bg-zinc-100 p-3 text-sm">{node.data.mode === 'ai' ? 'Resposta com IA' : node.data.text || node.data.label}</div>)}</div></div></div>}
           </Card>
 
           <div className="space-y-4">
