@@ -50,13 +50,38 @@ function sanitizeNode(node, index) {
       : [];
   }
 
-  if (node.type === 'message') {
-    sanitizedData.mode = data.mode === 'ai' ? 'ai' : 'template';
+  if (['message', 'ai_response'].includes(node.type)) {
+    sanitizedData.mode = node.type === 'ai_response' || data.mode === 'ai' ? 'ai' : 'template';
     sanitizedData.text = cleanText(data.text);
     sanitizedData.tone = cleanText(data.tone, 40) || 'amigavel';
     sanitizedData.delivery = ['public_reply', 'private_reply', 'message'].includes(data.delivery)
       ? data.delivery
       : 'message';
+  }
+
+  if (['image', 'video'].includes(node.type)) {
+    sanitizedData.url = cleanText(data.url, 1000);
+    sanitizedData.caption = cleanText(data.caption, 500);
+  }
+
+  if (node.type === 'buttons') {
+    sanitizedData.text = cleanText(data.text, 500);
+    sanitizedData.options = Array.isArray(data.options)
+      ? data.options.map((option) => cleanText(option, 80)).filter(Boolean).slice(0, 10)
+      : [];
+  }
+
+  if (node.type === 'delay') {
+    sanitizedData.seconds = Math.min(86400, Math.max(1, Number(data.seconds) || 5));
+  }
+
+  if (['tag', 'crm_update', 'transfer_human', 'note'].includes(node.type)) {
+    sanitizedData.value = cleanText(data.value, 500);
+  }
+
+  if (['webhook', 'http_request'].includes(node.type)) {
+    sanitizedData.url = cleanText(data.url, 1000);
+    sanitizedData.method = ['GET', 'POST', 'PUT', 'PATCH'].includes(data.method) ? data.method : 'POST';
   }
 
   return {
