@@ -440,10 +440,33 @@ export default function AutomationEditor() {
                       <Select value={selectedNode.data.trigger === 'comment' ? 'comment_any' : selectedNode.data.trigger === 'message' ? 'default_reply' : selectedNode.data.trigger || 'comment_any'} onValueChange={(value) => updateSelectedNode({ trigger: value })}>
                         <SelectTrigger><SelectValue /></SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="comment">Comentário</SelectItem>
-                          <SelectItem value="message">Mensagem/Direct</SelectItem>
+                          <SelectItem value="comment_any">Comentário em qualquer publicação ou Reel</SelectItem>
+                          <SelectItem value="comment_specific">Comentário em publicação ou Reel específico</SelectItem>
+                          <SelectItem value="live_comment">Comentário durante uma Live</SelectItem>
+                          <SelectItem value="dm_keyword">Palavra-chave recebida no Direct</SelectItem>
+                          <SelectItem value="story_reply">Resposta ou reação a Story</SelectItem>
+                          <SelectItem value="default_reply">Qualquer mensagem recebida</SelectItem>
+                          <SelectItem value="new_follower">Novo seguidor</SelectItem>
                         </SelectContent>
                       </Select>
+
+                      {selectedNode.data.trigger === 'comment_specific' && (
+                        <div className="mt-3">
+                          <Label>ID da publicação ou Reel</Label>
+                          <Input value={selectedNode.data.content_id || ''} onChange={(event) => updateSelectedNode({ content_id: event.target.value })} placeholder="Selecione ou informe o conteúdo" maxLength={200} />
+                        </div>
+                      )}
+
+                      {['comment_any', 'comment_specific', 'live_comment', 'dm_keyword'].includes(selectedNode.data.trigger) && (
+                        <div className="mt-3">
+                          <Label>Palavras-chave opcionais</Label>
+                          <Input
+                            value={(selectedNode.data.keywords || []).join(', ')}
+                            onChange={(event) => updateSelectedNode({ keywords: event.target.value.split(',').map((value) => value.trim()).filter(Boolean).slice(0, 20) })}
+                            placeholder="quero, preço, catálogo"
+                          />
+                        </div>
+                      )}
                     </div>
                   )}
 
