@@ -9,9 +9,10 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Facebook, GitBranch, Instagram, MapPin, MessageCircle, Pencil, Plus, Trash2, Zap } from 'lucide-react';
+import { Activity, Facebook, GitBranch, Instagram, MapPin, MessageCircle, Pencil, Plus, Trash2, Zap } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 import AutomationTemplateGallery from '@/components/automation-editor/AutomationTemplateGallery';
+import { buildAutomationStateUpdate, filterAutomationDiagnostics } from '@/components/automation-editor/automationActivation';
 
 const channelDefinitions = {
   google_business: {
@@ -90,6 +91,9 @@ export default function AutomationsTab({ clientId, channels = [] }) {
   const [numbers, setNumbers] = useState([]);
   const [newNumber, setNewNumber] = useState('');
   const [notifyOnlyNegative, setNotifyOnlyNegative] = useState(false);
+  const [diagnosticTarget, setDiagnosticTarget] = useState(null);
+  const [diagnostics, setDiagnostics] = useState({ comments: [], messages: [], events: [] });
+  const [diagnosticsLoading, setDiagnosticsLoading] = useState(false);
   const { toast } = useToast();
 
   const selectedChannel = channels.find((channel) => channel.id === channelId);
@@ -274,7 +278,9 @@ export default function AutomationsTab({ clientId, channels = [] }) {
   };
 
   const handleToggle = async (automation) => {
-    const nextStatus = automation.status === 'ativa' ? 'pausada' : 'ativa';
+    const activating = automation.status !== 'ativa';
+    const nextState = buildAutomationStateUpdate(automation, activating);
+    const nextStatus = nextState.status;
     try {
       const channel = channels.find((item) => item.id === automation.channel_id);
       if (nextStatus === 'ativa' && channel && ['instagram', 'facebook_page', 'messenger'].includes(channel.channel_type)) {
@@ -293,12 +299,29 @@ export default function AutomationsTab({ clientId, channels = [] }) {
         resource: 'automation',
         client_id: clientId,
         id: automation.id,
-        data: { status: nextStatus },
+        data: { status: nextStatus, config: nextState.config },
       });
       toast({ title: nextStatus === 'ativa' ? 'Automação ativada' : 'Automação pausada' });
       load();
     } catch (error) {
       toast({ title: 'Não foi possível ativar', description: error?.response?.data?.error || error.message, variant: 'destructive' });
+    }
+  };
+
+  const openDiagnostics = async (automation) => {
+    const channel = channels.find((item) => item.id === automation.channel_id);
+    setDiagnosticTarget(automation);
+    setDiagnostics({ comments: [], messages: [], events: [] });
+    if (!channel) return;
+    setDiagnosticsLoading(true);
+    try {
+      const response = await base44.functions.invoke('getMetaInbox', { channel_id: channel.id });
+      if (response.data?.error) throw new Error(response.data.error);
+      setDiagnostics(filterAutomationDiagnostics(response.data || {}, automation.id));
+    } catch (error) {
+      setDiagnostics({ comments: [], messages: [], events: [{ id: 'load-error', status: 'error', error: error.message }] });
+    } finally {
+      setDiagnosticsLoading(false);
     }
   };
 
@@ -391,9 +414,8 @@ export default function AutomationsTab({ clientId, channels = [] }) {
                       <GitBranch className="mr-1.5 h-3.5 w-3.5" /> Editor visual
                     </Button>
                   )}
-                  {!isVisualDraft && (
-                    <Button variant={automation.status === 'ativa' ? 'outline' : 'default'} size="sm" onClick={() => handleToggle(automation)}>{automation.status === 'ativa' ? 'Pausar' : 'Validar e ativar'}</Button>
-                  )}
+                  <Button variant={automation.status === 'ativa' ? 'outline' : 'default'} size="sm" onClick={() => handleToggle(automation)}>{automation.status === 'ativa' ? 'Pausar' : isVisualDraft ? 'Publicar e ativar' : 'Validar e ativar'}</Button>
+                  {isMetaChannel && <Button variant="outline" size="sm" onClick={() => openDiagnostics(automation)}><Activity className="mr-1.5 h-3.5 w-3.5" /> Logs</Button>}
                   <Button variant="outline" size="sm" className="flex-1" onClick={() => openEdit(automation)}><Pencil className="mr-1.5 h-3.5 w-3.5" /> Editar formulário</Button>
                   <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={() => handleDelete(automation)}><Trash2 className="h-3.5 w-3.5" /></Button>
                 </div>
