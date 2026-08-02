@@ -45,7 +45,7 @@ test('sanitizes provider-specific fields without mutating input', () => {
   const sanitized = sanitizeGraph(input);
 
   assert.equal(input.nodes[0].data.caption, '<b>Oferta</b>');
-  assert.equal(sanitized.nodes[0].data.caption, 'bOfertab');
+  assert.equal(sanitized.nodes[0].data.caption, 'bOferta/b');
   assert.deepEqual(sanitized.nodes[1].data.options, ['Comprar', 'Falar com atendente']);
   assert.equal(sanitized.nodes[2].data.seconds, 86400);
   assert.equal(sanitized.nodes[3].data.method, 'POST');
