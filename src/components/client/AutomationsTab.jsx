@@ -1,4 +1,5 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -7,18 +8,52 @@ import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
-import { Plus, Zap, Pencil, Trash2, MessageSquare, Bell } from 'lucide-react';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Bell, Facebook, Instagram, MapPin, MessageCircle, MessageSquare, Pencil, Plus, Trash2, Zap } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 
-const autoTypes = {
-  auto_reply_review: { label: 'Resposta Automática de Avaliações', icon: MessageSquare },
-  review_notification: { label: 'Notificação de Avaliações', icon: Bell },
+const channelDefinitions = {
+  google_business: {
+    label: 'Google Meu Negócio',
+    icon: MapPin,
+    types: [
+      { value: 'auto_reply_review', label: 'Responder avaliações' },
+      { value: 'review_notification', label: 'Notificar novas avaliações' },
+    ],
+  },
+  instagram: {
+    label: 'Instagram',
+    icon: Instagram,
+    types: [
+      { value: 'auto_reply_comment', label: 'Responder comentários' },
+      { value: 'dm_welcome', label: 'Responder mensagens do Direct' },
+      { value: 'keyword_trigger', label: 'Enviar Direct por palavra-chave em comentário' },
+    ],
+  },
+  facebook_page: {
+    label: 'Facebook',
+    icon: Facebook,
+    types: [
+      { value: 'auto_reply_comment', label: 'Responder comentários da Página' },
+      { value: 'keyword_trigger', label: 'Responder comentário por palavra-chave' },
+    ],
+  },
+  messenger: {
+    label: 'Messenger',
+    icon: MessageCircle,
+    types: [
+      { value: 'dm_welcome', label: 'Responder mensagens do Messenger' },
+      { value: 'keyword_trigger', label: 'Responder mensagem por palavra-chave' },
+    ],
+  },
 };
 
-const normalizeTemplates = (values) => {
-  const items = Array.isArray(values) ? values.slice(0, 5) : [];
-  return items.length ? items : [''];
+const automationLabels = {
+  auto_reply_review: 'Responder avaliações',
+  review_notification: 'Notificar novas avaliações',
+  auto_reply_comment: 'Responder comentários',
+  dm_welcome: 'Responder mensagens',
+  keyword_trigger: 'Resposta por palavra-chave',
 };
 
 const toneOptions = [
@@ -28,130 +63,227 @@ const toneOptions = [
   { value: 'formal', label: 'Formal' },
 ];
 
+function channelLabel(channel) {
+  const definition = channelDefinitions[channel.channel_type];
+  return `${definition?.label || channel.channel_type} · ${channel.channel_name}`;
+}
+
 export default function AutomationsTab({ clientId, channels = [] }) {
+  const [searchParams] = useSearchParams();
+  const requestedChannelId = searchParams.get('channel') || '';
   const [automations, setAutomations] = useState([]);
   const [loading, setLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editTarget, setEditTarget] = useState(null);
   const [name, setName] = useState('');
   const [channelId, setChannelId] = useState('');
-  const [autoType, setAutoType] = useState('auto_reply_review');
+  const [autoType, setAutoType] = useState('');
   const [mode, setMode] = useState('manual');
-  const [positive, setPositive] = useState(['']);
-  const [negative, setNegative] = useState(['']);
+  const [templates, setTemplates] = useState(['']);
+  const [negativeTemplates, setNegativeTemplates] = useState(['']);
+  const [keywords, setKeywords] = useState('');
   const [tone, setTone] = useState('profissional');
   const [numbers, setNumbers] = useState([]);
   const [newNumber, setNewNumber] = useState('');
   const [notifyOnlyNegative, setNotifyOnlyNegative] = useState(false);
   const { toast } = useToast();
 
+  const selectedChannel = channels.find((channel) => channel.id === channelId);
+  const availableTypes = channelDefinitions[selectedChannel?.channel_type]?.types || [];
+
   const load = async () => {
     setLoading(true);
     try {
       const workspace = await base44.functions.invoke('getAccessibleWorkspace');
-      setAutomations((workspace.data?.automations || []).filter(a => a.client_id === clientId));
-    } catch (e) { console.error(e); }
-    setLoading(false);
+      setAutomations((workspace.data?.automations || []).filter((automation) => automation.client_id === clientId));
+    } catch (error) {
+      console.error(error);
+    } finally {
+      setLoading(false);
+    }
   };
 
-  useEffect(() => { load(); }, [clientId]);
+  useEffect(() => {
+    load();
+  }, [clientId]);
+
+  const resetForChannel = (nextChannelId) => {
+    const nextChannel = channels.find((channel) => channel.id === nextChannelId);
+    const firstType = channelDefinitions[nextChannel?.channel_type]?.types?.[0]?.value || '';
+    setChannelId(nextChannelId);
+    setAutoType(firstType);
+    setMode('manual');
+    setTemplates(['']);
+    setNegativeTemplates(['']);
+    setKeywords('');
+    setTone('profissional');
+    setNumbers([]);
+    setNewNumber('');
+    setNotifyOnlyNegative(false);
+  };
 
   const openAdd = () => {
+    const initialId = channels.some((channel) => channel.id === requestedChannelId)
+      ? requestedChannelId
+      : channels[0]?.id || '';
     setEditTarget(null);
-    setName(''); setChannelId(channels[0]?.id || ''); setAutoType('auto_reply_review');
-    setMode('manual'); setPositive(['']); setNegative(['']); setTone('profissional');
-    setNumbers([]); setNewNumber(''); setNotifyOnlyNegative(false);
+    setName('');
+    resetForChannel(initialId);
     setDialogOpen(true);
   };
 
-  const openEdit = (a) => {
-    setEditTarget(a);
-    setName(a.name || ''); setChannelId(a.channel_id); setAutoType(a.automation_type);
-    const c = a.config || {};
-    setMode(c.mode || 'manual');
-    setPositive(normalizeTemplates(c.positive_templates));
-    setNegative(normalizeTemplates(c.negative_templates));
-    setTone(c.response_tone || 'profissional');
-    setNumbers(c.notification_numbers || []);
-    setNotifyOnlyNegative(!!c.notify_only_negative);
+  useEffect(() => {
+    if (requestedChannelId && channels.some((channel) => channel.id === requestedChannelId)) {
+      openAdd();
+    }
+  }, [requestedChannelId, channels.length]);
+
+  const openEdit = (automation) => {
+    const config = automation.config || {};
+    setEditTarget(automation);
+    setName(automation.name || '');
+    setChannelId(automation.channel_id || '');
+    setAutoType(automation.automation_type || '');
+    setMode(config.mode || 'manual');
+    setTemplates(config.message_templates || config.positive_templates || ['']);
+    setNegativeTemplates(config.negative_templates || ['']);
+    setKeywords((config.keywords || []).join(', '));
+    setTone(config.response_tone || 'profissional');
+    setNumbers(config.notification_numbers || []);
+    setNotifyOnlyNegative(Boolean(config.notify_only_negative));
     setDialogOpen(true);
+  };
+
+  const validateTemplates = (values, label) => {
+    const filled = values.map((value) => value.trim()).filter(Boolean);
+    if (!filled.length) {
+      toast({ title: `${label} obrigatório`, description: 'Adicione pelo menos uma resposta antes de salvar.', variant: 'destructive' });
+      return null;
+    }
+    return filled;
   };
 
   const handleSave = async () => {
-    if (!channelId) { toast({ title: 'Selecione um canal', variant: 'destructive' }); return; }
-    const config = { ...(editTarget?.config || {}) };
+    if (!selectedChannel || !autoType) {
+      toast({ title: 'Selecione o canal e o tipo de automação', variant: 'destructive' });
+      return;
+    }
+
+    const config = { ...(editTarget?.config || {}), mode, response_tone: tone };
     if (autoType === 'auto_reply_review') {
-      if (mode === 'manual') {
-        const positiveFilled = positive.filter((item) => item.trim());
-        const negativeFilled = negative.filter((item) => item.trim());
-        const hasEmptySlot = positive.some((item) => !item.trim()) || negative.some((item) => !item.trim());
-        if (!positiveFilled.length || !negativeFilled.length || hasEmptySlot) {
-          toast({ title: 'Templates incompletos', description: 'Preencha ou remova todos os campos adicionados. É necessário ter pelo menos um positivo e um negativo.', variant: 'destructive' });
-          return;
-        }
-        config.positive_templates = positiveFilled;
-        config.negative_templates = negativeFilled;
-      }
-      config.mode = mode;
-      config.response_tone = tone;
-      config.last_used_positive_index = Number(config.last_used_positive_index || 0);
-      config.last_used_negative_index = Number(config.last_used_negative_index || 0);
+      const positive = validateTemplates(templates, 'Template positivo');
+      const negative = validateTemplates(negativeTemplates, 'Template negativo');
+      if (!positive || !negative) return;
+      config.positive_templates = positive;
+      config.negative_templates = negative;
     } else if (autoType === 'review_notification') {
       config.notification_numbers = numbers;
       config.notify_only_negative = notifyOnlyNegative;
-    }
-    try {
-      if (editTarget) {
-        await base44.functions.invoke('manageClientResource', { action: 'update', resource: 'automation', client_id: clientId, id: editTarget.id, data: { name, channel_id: channelId, config } });
-      } else {
-        await base44.functions.invoke('manageClientResource', { action: 'create', resource: 'automation', client_id: clientId, data: { channel_id: channelId, automation_type: autoType, name: name || autoTypes[autoType].label, config, status: 'ativa' } });
+    } else {
+      const messages = validateTemplates(templates, 'Mensagem');
+      if (!messages) return;
+      config.message_templates = messages;
+      delete config.positive_templates;
+      delete config.negative_templates;
+      if (autoType === 'keyword_trigger') {
+        const parsedKeywords = keywords.split(',').map((value) => value.trim()).filter(Boolean);
+        if (!parsedKeywords.length) {
+          toast({ title: 'Palavra-chave obrigatória', description: 'Informe pelo menos uma palavra-chave separada por vírgula.', variant: 'destructive' });
+          return;
+        }
+        config.keywords = parsedKeywords;
       }
-      toast({ title: 'Automação salva' });
+    }
+
+    const isMetaChannel = ['instagram', 'facebook_page', 'messenger'].includes(selectedChannel.channel_type);
+    const data = {
+      name: name.trim() || `${automationLabels[autoType]} · ${channelDefinitions[selectedChannel.channel_type]?.label}`,
+      channel_id: channelId,
+      automation_type: autoType,
+      config,
+      status: editTarget?.status || (isMetaChannel ? 'pausada' : 'ativa'),
+    };
+
+    try {
+      await base44.functions.invoke('manageClientResource', {
+        action: editTarget ? 'update' : 'create',
+        resource: 'automation',
+        client_id: clientId,
+        id: editTarget?.id,
+        data,
+      });
+      toast({
+        title: 'Automação salva',
+        description: isMetaChannel && !editTarget ? 'A automação Meta foi criada pausada para homologação.' : undefined,
+      });
       setDialogOpen(false);
       load();
-    } catch (e) { toast({ title: 'Erro', description: e.message, variant: 'destructive' }); }
+    } catch (error) {
+      toast({ title: 'Erro', description: error.message, variant: 'destructive' });
+    }
   };
 
-  const handleDelete = async (a) => {
-    try { await base44.functions.invoke('manageClientResource', { action: 'delete', resource: 'automation', client_id: clientId, id: a.id }); toast({ title: 'Automação excluída' }); load(); }
-    catch (e) { toast({ title: 'Erro', description: e.message, variant: 'destructive' }); }
+  const handleDelete = async (automation) => {
+    try {
+      await base44.functions.invoke('manageClientResource', {
+        action: 'delete',
+        resource: 'automation',
+        client_id: clientId,
+        id: automation.id,
+      });
+      toast({ title: 'Automação excluída' });
+      load();
+    } catch (error) {
+      toast({ title: 'Erro', description: error.message, variant: 'destructive' });
+    }
   };
+
+  const renderedAutomations = useMemo(() => automations.map((automation) => ({
+    ...automation,
+    channel: channels.find((channel) => channel.id === automation.channel_id),
+  })), [automations, channels]);
 
   return (
     <div className="py-6">
-      <div className="flex items-center justify-between mb-4">
-        <h2 className="font-semibold text-lg">Automações</h2>
-        <Button onClick={openAdd} disabled={!channels.length}><Plus className="w-4 h-4 mr-2" /> Nova Automação</Button>
+      <div className="mb-4 flex items-center justify-between">
+        <div>
+          <h2 className="text-lg font-semibold">Automações por canal</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Cada canal possui gatilhos e mensagens compatíveis com sua plataforma.</p>
+        </div>
+        <Button onClick={openAdd} disabled={!channels.length}><Plus className="mr-2 h-4 w-4" /> Nova automação</Button>
       </div>
 
       {loading ? (
         <div className="py-12 text-center text-muted-foreground">Carregando...</div>
-      ) : automations.length === 0 ? (
-        <Card className="p-12 text-center text-muted-foreground">
-          <p>Nenhuma automação configurada.</p>
-          <p className="text-sm mt-1">Clique em "Nova Automação" para começar.</p>
-        </Card>
+      ) : renderedAutomations.length === 0 ? (
+        <Card className="p-12 text-center text-muted-foreground">Nenhuma automação configurada.</Card>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2">
-          {automations.map(a => {
-            const cfg = autoTypes[a.automation_type] || { label: a.automation_type, icon: Zap };
-            const Icon = cfg.icon;
-            const ch = channels.find(c => c.id === a.channel_id);
+          {renderedAutomations.map((automation) => {
+            const channel = automation.channel;
+            const definition = channelDefinitions[channel?.channel_type];
+            const Icon = definition?.icon || Zap;
             return (
-              <Card key={a.id} className="p-5">
-                <div className="flex items-start justify-between mb-3">
-                  <div className="flex items-center gap-2">
-                    <div className="p-2 bg-primary/10 rounded-lg"><Icon className="w-4 h-4 text-primary" /></div>
+              <Card key={automation.id} className="p-5">
+                <div className="mb-4 flex items-start justify-between gap-3">
+                  <div className="flex items-start gap-3">
+                    <div className="rounded-lg bg-primary/10 p-2"><Icon className="h-4 w-4 text-primary" /></div>
                     <div>
-                      <h3 className="font-semibold text-sm">{a.name}</h3>
-                      <p className="text-xs text-muted-foreground">{cfg.label}{ch ? ` · ${ch.channel_name}` : ''}</p>
+                      <p className="kesher-eyebrow">{definition?.label || 'Canal não identificado'}</p>
+                      <h3 className="mt-1 text-sm font-semibold">{automation.name}</h3>
+                      <p className="mt-1 text-xs text-muted-foreground">{automationLabels[automation.automation_type] || automation.automation_type}</p>
+                      {channel && <p className="mt-1 text-xs font-medium">{channel.channel_name}</p>}
                     </div>
                   </div>
-                  <span className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium border ${a.status === 'ativa' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-amber-50 text-amber-700 border-amber-200'}`}>{a.status}</span>
+                  <span className={`rounded-full border px-2 py-0.5 text-xs font-medium ${
+                    automation.status === 'ativa'
+                      ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+                      : 'border-amber-200 bg-amber-50 text-amber-800'
+                  }`}>{automation.status}</span>
                 </div>
                 <div className="flex gap-2">
-                  <Button variant="outline" size="sm" className="flex-1" onClick={() => openEdit(a)}><Pencil className="w-3.5 h-3.5 mr-1.5" /> Editar</Button>
-                  <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={() => handleDelete(a)}><Trash2 className="w-3.5 h-3.5" /></Button>
+                  <Button variant="outline" size="sm" className="flex-1" onClick={() => openEdit(automation)}><Pencil className="mr-1.5 h-3.5 w-3.5" /> Editar</Button>
+                  <Button variant="ghost" size="sm" className="text-destructive hover:text-destructive" onClick={() => handleDelete(automation)}><Trash2 className="h-3.5 w-3.5" /></Button>
                 </div>
               </Card>
             );
@@ -160,85 +292,76 @@ export default function AutomationsTab({ clientId, channels = [] }) {
       )}
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto">
-          <DialogHeader><DialogTitle>{editTarget ? 'Editar Automação' : 'Nova Automação'}</DialogTitle></DialogHeader>
+        <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
+          <DialogHeader><DialogTitle>{editTarget ? 'Editar automação' : 'Nova automação'}</DialogTitle></DialogHeader>
           <div className="space-y-4 py-4">
-            <div><Label>Nome</Label><Input value={name} onChange={e => setName(e.target.value)} placeholder="Nome da automação" /></div>
             <div>
               <Label>Canal</Label>
-              <Select value={channelId} onValueChange={setChannelId}>
+              <Select value={channelId} onValueChange={resetForChannel} disabled={Boolean(editTarget)}>
                 <SelectTrigger><SelectValue placeholder="Selecione um canal" /></SelectTrigger>
-                <SelectContent>{channels.map(ch => <SelectItem key={ch.id} value={ch.id}>{ch.channel_name}</SelectItem>)}</SelectContent>
-              </Select>
-            </div>
-            <div>
-              <Label>Tipo</Label>
-              <Select value={autoType} onValueChange={setAutoType} disabled={!!editTarget}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>{Object.entries(autoTypes).map(([v, c]) => <SelectItem key={v} value={v}>{c.label}</SelectItem>)}</SelectContent>
+                <SelectContent>{channels.map((channel) => <SelectItem key={channel.id} value={channel.id}>{channelLabel(channel)}</SelectItem>)}</SelectContent>
               </Select>
             </div>
 
-            {autoType === 'auto_reply_review' && (
+            {selectedChannel && (
+              <div className="rounded-lg border bg-muted/40 px-4 py-3 text-sm">
+                <strong>{channelDefinitions[selectedChannel.channel_type]?.label}:</strong> {selectedChannel.channel_name}
+              </div>
+            )}
+
+            <div>
+              <Label>Tipo de automação</Label>
+              <Select value={autoType} onValueChange={setAutoType} disabled={Boolean(editTarget)}>
+                <SelectTrigger><SelectValue placeholder="Selecione o tipo" /></SelectTrigger>
+                <SelectContent>{availableTypes.map((type) => <SelectItem key={type.value} value={type.value}>{type.label}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+
+            <div><Label>Nome interno</Label><Input value={name} onChange={(event) => setName(event.target.value)} placeholder="Ex.: Instagram · Comentários comerciais" /></div>
+
+            {autoType === 'review_notification' ? (
               <>
                 <div>
-                  <Label className="mb-2 block">Modo de Resposta</Label>
-                  <div className="flex gap-6">
-                    <label className="flex items-center gap-2 cursor-pointer"><input type="radio" name="mode" checked={mode === 'manual'} onChange={() => setMode('manual')} /><span className="text-sm">Templates Manuais</span></label>
-                    <label className="flex items-center gap-2 cursor-pointer"><input type="radio" name="mode" checked={mode === 'ia'} onChange={() => setMode('ia')} /><span className="text-sm">Módulo de IA</span></label>
-                  </div>
+                  <Label>Números para notificação</Label>
+                  <div className="mt-1 flex gap-2"><Input value={newNumber} onChange={(event) => setNewNumber(event.target.value)} placeholder="5514999999999" /><Button type="button" variant="outline" onClick={() => { if (newNumber.trim()) setNumbers([...numbers, newNumber.trim()]); setNewNumber(''); }}>Adicionar</Button></div>
                 </div>
-                {mode === 'manual' ? (
-                  <>
-                    <div>
-                      <Label className="mb-2 block">Templates Positivos (3)</Label>
-                      {positive.map((t, i) => (<div key={i} className="flex gap-2 mb-2"><Textarea value={t} onChange={(e) => { const arr = [...positive]; arr[i] = e.target.value; setPositive(arr); }} rows={2} placeholder={`Template positivo ${i + 1}...`} />{positive.length > 1 && <Button type="button" variant="ghost" size="sm" className="text-destructive" onClick={() => setPositive(positive.filter((_, idx) => idx !== i))}><Trash2 className="w-4 h-4" /></Button>}</div>))}
-                      {positive.length < 5 && <Button type="button" variant="outline" size="sm" onClick={() => setPositive([...positive, ''])}><Plus className="w-4 h-4 mr-1" /> Adicionar template</Button>}
-                    </div>
-                    <div>
-                      <Label className="mb-2 block">Templates Negativos (3)</Label>
-                      {negative.map((t, i) => (<div key={i} className="flex gap-2 mb-2"><Textarea value={t} onChange={e => { const arr = [...negative]; arr[i] = e.target.value; setNegative(arr); }} rows={2} placeholder={`Template negativo ${i + 1}...`} />{negative.length > 1 && <Button type="button" variant="ghost" size="sm" className="text-destructive" onClick={() => setNegative(negative.filter((_, idx) => idx !== i))}><Trash2 className="w-4 h-4" /></Button>}</div>))}
-                      {negative.length < 5 && <Button type="button" variant="outline" size="sm" onClick={() => setNegative([...negative, ''])}><Plus className="w-4 h-4 mr-1" /> Adicionar template</Button>}
-                    </div>
-                  </>
-                ) : (
+                <div className="flex items-center gap-3"><Switch checked={notifyOnlyNegative} onCheckedChange={setNotifyOnlyNegative} /><Label>Notificar somente avaliações negativas</Label></div>
+              </>
+            ) : (
+              <>
+                <div>
+                  <Label>Modo de resposta</Label>
+                  <Select value={mode} onValueChange={setMode}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent><SelectItem value="manual">Templates revisados</SelectItem><SelectItem value="ia">Rascunho com IA</SelectItem></SelectContent></Select>
+                </div>
+                {mode === 'ia' && (
+                  <div><Label>Tom</Label><Select value={tone} onValueChange={setTone}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{toneOptions.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectContent></Select></div>
+                )}
+                {autoType === 'keyword_trigger' && <div><Label>Palavras-chave</Label><Input value={keywords} onChange={(event) => setKeywords(event.target.value)} placeholder="preço, orçamento, catálogo" /><p className="mt-1 text-xs text-muted-foreground">Separe palavras ou frases por vírgula.</p></div>}
+                <div>
+                  <Label>{autoType === 'auto_reply_review' ? 'Respostas para avaliações positivas' : 'Mensagens de resposta'}</Label>
+                  {templates.map((template, index) => (
+                    <div key={index} className="mt-2 flex gap-2"><Textarea value={template} onChange={(event) => setTemplates(templates.map((item, itemIndex) => itemIndex === index ? event.target.value : item))} rows={3} placeholder="Escreva uma resposta adequada a este canal..." />{templates.length > 1 && <Button type="button" variant="ghost" onClick={() => setTemplates(templates.filter((_, itemIndex) => itemIndex !== index))}><Trash2 className="h-4 w-4" /></Button>}</div>
+                  ))}
+                  {templates.length < 5 && <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => setTemplates([...templates, ''])}><Plus className="mr-1 h-4 w-4" /> Adicionar variação</Button>}
+                </div>
+                {autoType === 'auto_reply_review' && (
                   <div>
-                    <Label>Tom de Resposta</Label>
-                    <Select value={tone} onValueChange={setTone}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{toneOptions.map(o => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}</SelectContent></Select>
-                    <p className="text-xs text-muted-foreground mt-1">A IA gerará a resposta automaticamente com o tom selecionado.</p>
+                    <Label>Respostas para avaliações negativas</Label>
+                    {negativeTemplates.map((template, index) => (
+                      <Textarea key={index} className="mt-2" value={template} onChange={(event) => setNegativeTemplates(negativeTemplates.map((item, itemIndex) => itemIndex === index ? event.target.value : item))} rows={3} placeholder="Resposta acolhedora e orientada à solução..." />
+                    ))}
                   </div>
                 )}
               </>
             )}
 
-            {autoType === 'review_notification' && (
-              <>
-                <div>
-                  <Label className="mb-2 block">Números de Notificação (WhatsApp)</Label>
-                  <div className="flex gap-2 mb-2">
-                    <Input value={newNumber} onChange={e => setNewNumber(e.target.value)} placeholder="5514999999999" />
-                    <Button type="button" variant="outline" onClick={() => { if (newNumber.trim()) { setNumbers([...numbers, newNumber.trim()]); setNewNumber(''); } }}>Adicionar</Button>
-                  </div>
-                  <div className="space-y-1">
-                    {numbers.map((n, i) => (
-                      <div key={i} className="flex items-center justify-between bg-muted/50 rounded-md px-3 py-1.5">
-                        <span className="text-sm">{n}</span>
-                        <Button type="button" variant="ghost" size="sm" onClick={() => setNumbers(numbers.filter((_, idx) => idx !== i))}>Remover</Button>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-                <div className="flex items-center gap-3">
-                  <Switch checked={notifyOnlyNegative} onCheckedChange={setNotifyOnlyNegative} />
-                  <Label className="cursor-pointer">Notificar apenas avaliações negativas</Label>
-                </div>
-              </>
+            {selectedChannel && ['instagram', 'facebook_page', 'messenger'].includes(selectedChannel.channel_type) && (
+              <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                Automações Meta são criadas pausadas. A ativação ocorrerá somente após validar eventos, permissões e prevenção de respostas duplicadas.
+              </div>
             )}
           </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setDialogOpen(false)}>Cancelar</Button>
-            <Button onClick={handleSave} disabled={!channelId}>Salvar</Button>
-          </DialogFooter>
+          <DialogFooter><Button variant="outline" onClick={() => setDialogOpen(false)}>Cancelar</Button><Button onClick={handleSave}>Salvar automação</Button></DialogFooter>
         </DialogContent>
       </Dialog>
     </div>
