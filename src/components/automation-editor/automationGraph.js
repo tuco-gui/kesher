@@ -229,7 +229,7 @@ export function restoreVisualBuilderVersion(snapshot = {}) {
   });
 }
 
-export function buildVisualDraftConfig(currentConfig = {}, graph = {}) {
+export function buildVisualDraftConfig(currentConfig = {}, graph = {}, metadata = {}) {
   const validation = validateGraph(graph);
   const currentBuilder = currentConfig.visual_builder;
   const existingVersions = Array.isArray(currentConfig.visual_builder_versions)
@@ -268,6 +268,9 @@ export function buildVisualDraftConfig(currentConfig = {}, graph = {}) {
     visual_builder: {
       schema_version: 1,
       version_number: currentVersionNumber + 1,
+      ...(Number.isFinite(Number(metadata.restoredFromVersion))
+        ? { restored_from_version: Number(metadata.restoredFromVersion) }
+        : {}),
       ...validation.graph,
       updated_at: new Date().toISOString(),
       validation: {
