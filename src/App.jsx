@@ -15,6 +15,7 @@ import CompanyUsersPage from '@/pages/CompanyUsersPage';
 import Settings from '@/pages/Settings';
 import ClientDetail from '@/pages/ClientDetail';
 import ChannelDetail from '@/pages/ChannelDetail';
+import AutomationEditor from '@/pages/AutomationEditor';
 import Login from '@/pages/Login';
 import Register from '@/pages/Register';
 import PublicHome from '@/pages/PublicHome';
@@ -52,6 +53,7 @@ const AuthenticatedApp = () => {
         <Route path="/settings" element={<Settings />} />
         <Route path="/client/:id" element={<ClientDetail />} />
         <Route path="/client/:id/channels/:channelId" element={<ChannelDetail />} />
+        <Route path="/client/:id/automations/:automationId/editor" element={<AutomationEditor />} />
       </Route>
       <Route path="*" element={<PageNotFound />} />
     </Routes>
