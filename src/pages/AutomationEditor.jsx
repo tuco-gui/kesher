@@ -13,7 +13,7 @@ import {
   useNodesState,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { ArrowLeft, Bot, CheckCircle2, CircleStop, Copy, Eye, FlaskConical, GitBranch, History, LayoutList, MessageSquare, MoreVertical, Plus, RotateCcw, Save, ShieldAlert, Trash2, Workflow, Zap } from 'lucide-react';
+import { ArrowLeft, Bot, Brain, CheckCircle2, CircleStop, Clock, Copy, Eye, FileImage, FlaskConical, GitBranch, Hand, History, LayoutGrid, LayoutList, MessageSquare, MoreVertical, Network, NotebookPen, Plus, RotateCcw, Save, ShieldAlert, Tag, Trash2, UserCog, Video, Webhook, Workflow, Zap } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -49,6 +49,17 @@ const nodeVisuals = {
     icon: MessageSquare,
     accent: 'border-l-[#C4191F]',
   },
+  image: { eyebrow: 'Conteúdo', icon: FileImage, accent: 'border-l-zinc-700' },
+  video: { eyebrow: 'Conteúdo', icon: Video, accent: 'border-l-zinc-700' },
+  buttons: { eyebrow: 'Interação', icon: LayoutGrid, accent: 'border-l-[#C4191F]' },
+  delay: { eyebrow: 'Lógica', icon: Clock, accent: 'border-l-amber-600' },
+  ai_response: { eyebrow: 'IA', icon: Brain, accent: 'border-l-[#C4191F]' },
+  tag: { eyebrow: 'Dados', icon: Tag, accent: 'border-l-emerald-700' },
+  crm_update: { eyebrow: 'CRM', icon: UserCog, accent: 'border-l-emerald-700' },
+  webhook: { eyebrow: 'Integração', icon: Webhook, accent: 'border-l-zinc-900' },
+  http_request: { eyebrow: 'Integração', icon: Network, accent: 'border-l-zinc-900' },
+  transfer_human: { eyebrow: 'Atendimento', icon: Hand, accent: 'border-l-amber-700' },
+  note: { eyebrow: 'Nota', icon: NotebookPen, accent: 'border-l-zinc-400' },
   stop: {
     eyebrow: 'Encerramento',
     icon: CircleStop,
@@ -77,12 +88,9 @@ function FlowNode({ data, type, selected }) {
   );
 }
 
-const nodeTypes = {
-  trigger: (props) => <FlowNode {...props} type="trigger" />,
-  condition: (props) => <FlowNode {...props} type="condition" />,
-  message: (props) => <FlowNode {...props} type="message" />,
-  stop: (props) => <FlowNode {...props} type="stop" />,
-};
+const nodeTypes = Object.fromEntries(
+  Object.keys(nodeVisuals).map((type) => [type, (props) => <FlowNode {...props} type={type} />]),
+);
 
 function PaletteButton({ icon: Icon, label, onClick, disabled = false }) {
   return (
@@ -356,7 +364,21 @@ export default function AutomationEditor() {
             </div>
             <PaletteButton icon={Zap} label="Gatilho" onClick={() => addNode('trigger')} disabled={nodes.some((node) => node.type === 'trigger')} />
             <PaletteButton icon={GitBranch} label="Condição" onClick={() => addNode('condition')} />
+            <p className="pt-2 text-[10px] font-bold uppercase tracking-wider text-zinc-400">Conteúdo</p>
             <PaletteButton icon={MessageSquare} label="Mensagem" onClick={() => addNode('message')} />
+            <PaletteButton icon={FileImage} label="Imagem" onClick={() => addNode('image')} />
+            <PaletteButton icon={Video} label="Vídeo" onClick={() => addNode('video')} />
+            <PaletteButton icon={LayoutGrid} label="Botões e escolhas" onClick={() => addNode('buttons')} />
+            <p className="pt-2 text-[10px] font-bold uppercase tracking-wider text-zinc-400">Lógica e IA</p>
+            <PaletteButton icon={Clock} label="Aguardar" onClick={() => addNode('delay')} />
+            <PaletteButton icon={Brain} label="Resposta com IA" onClick={() => addNode('ai_response')} />
+            <p className="pt-2 text-[10px] font-bold uppercase tracking-wider text-zinc-400">Dados e integrações</p>
+            <PaletteButton icon={Tag} label="Aplicar tag" onClick={() => addNode('tag')} />
+            <PaletteButton icon={UserCog} label="Atualizar CRM" onClick={() => addNode('crm_update')} />
+            <PaletteButton icon={Webhook} label="Webhook" onClick={() => addNode('webhook')} />
+            <PaletteButton icon={Network} label="Requisição HTTP" onClick={() => addNode('http_request')} />
+            <PaletteButton icon={Hand} label="Transferir para humano" onClick={() => addNode('transfer_human')} />
+            <PaletteButton icon={NotebookPen} label="Nota interna" onClick={() => addNode('note')} />
             <PaletteButton icon={CircleStop} label="Encerramento" onClick={() => addNode('stop')} />
             <div className="border-t border-zinc-200 pt-3 text-xs text-zinc-500">
               Conecte as etapas pelos pontos laterais. Limite: 30 etapas e 40 conexões.
