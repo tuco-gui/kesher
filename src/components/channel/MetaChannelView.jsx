@@ -56,6 +56,7 @@ export default function MetaChannelView({ channel, client, onBack, onCreateAutom
   const [report, setReport] = useState(null);
   const [loadingReport, setLoadingReport] = useState(true);
   const [reportError, setReportError] = useState('');
+  const [inbox, setInbox] = useState({ comments: [], messages: [], conversations: [] });
 
   const meta = channelMeta[channel.channel_type] || {
     label: channel.channel_type,
@@ -72,10 +73,14 @@ export default function MetaChannelView({ channel, client, onBack, onCreateAutom
     setLoadingReport(true);
     setReportError('');
     try {
-      const response = await base44.functions.invoke('getMetaChannelReport', { channel_id: channel.id });
-      const data = response.data || {};
+      const [reportResponse, inboxResponse] = await Promise.all([
+        base44.functions.invoke('getMetaChannelReport', { channel_id: channel.id }),
+        base44.functions.invoke('getMetaInbox', { channel_id: channel.id }),
+      ]);
+      const data = reportResponse.data || {};
       if (data.error) throw new Error(data.error);
       setReport(data);
+      setInbox(inboxResponse.data?.error ? { comments: [], messages: [], conversations: [] } : (inboxResponse.data || { comments: [], messages: [], conversations: [] }));
     } catch (error) {
       const details = error?.response?.data || error?.data || {};
       setReportError(details.error || error.message || 'Não foi possível carregar o relatório deste canal.');
@@ -198,6 +203,38 @@ export default function MetaChannelView({ channel, client, onBack, onCreateAutom
             </Card>
           </>
         )}
+      </section>
+
+      <section>
+        <div className="mb-3">
+          <p className="kesher-eyebrow">Caixa de entrada</p>
+          <h2 className="mt-1 text-xl font-bold">Interações recebidas pelo Kesher</h2>
+          <p className="mt-1 text-sm text-muted-foreground">Comentários e mensagens recebidos pelo webhook aparecerão aqui com o estado da resposta automática.</p>
+        </div>
+        <Card className="overflow-hidden">
+          {[...(inbox.comments || []).map((item) => ({ ...item, kind: 'comment', direction: 'inbound' })), ...(inbox.messages || []).map((item) => ({ ...item, kind: 'message' }))]
+            .sort((a, b) => new Date(b.occurred_at || 0) - new Date(a.occurred_at || 0))
+            .slice(0, 50)
+            .map((item) => (
+              <div key={`${item.kind}-${item.id}`} className="border-b px-5 py-4 last:border-b-0">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="text-xs font-semibold uppercase tracking-wide text-primary">{item.kind === 'comment' ? 'Comentário' : item.direction === 'outbound' ? 'Resposta enviada' : 'Mensagem recebida'}</p>
+                    <p className="mt-1 whitespace-pre-wrap text-sm">{item.text || 'Sem texto'}</p>
+                    {item.reply_text && <p className="mt-2 rounded-lg bg-muted px-3 py-2 text-sm"><strong>Resposta:</strong> {item.reply_text}</p>}
+                    {item.error && <p className="mt-2 text-xs text-destructive">{item.error}</p>}
+                  </div>
+                  <div className="text-right text-xs text-muted-foreground">
+                    <span className="rounded-full border px-2 py-0.5">{item.status}</span>
+                    <p className="mt-2">{item.occurred_at ? new Date(item.occurred_at).toLocaleString('pt-BR') : ''}</p>
+                  </div>
+                </div>
+              </div>
+            ))}
+          {!(inbox.comments || []).length && !(inbox.messages || []).length && (
+            <div className="p-10 text-center text-sm text-muted-foreground">Nenhum evento recebido pelo webhook ainda.</div>
+          )}
+        </Card>
       </section>
     </div>
   );
