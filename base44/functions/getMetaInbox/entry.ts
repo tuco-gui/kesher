@@ -21,10 +21,11 @@ export default async function(req: Request) {
     const authorized = authUser.role === "admin" || companyIds.includes(channel.client_id) || permissions.all === true || permissions.manage_channels === true || permissions.edit_settings === true;
     if (!authorized) return Response.json({ error: "Sem permissão para este canal" }, { status: 403 });
 
-    const [comments, messages, conversations] = await Promise.all([
+    const [comments, messages, conversations, events] = await Promise.all([
       base44.asServiceRole.entities.MetaComment.filter({ channel_id: channelId }, "-occurred_at", 100),
       base44.asServiceRole.entities.MetaMessage.filter({ channel_id: channelId }, "-occurred_at", 200),
       base44.asServiceRole.entities.MetaConversation.filter({ channel_id: channelId }, "-last_message_at", 100),
+      base44.asServiceRole.entities.MetaEvent.filter({ channel_id: channelId }, "-received_at", 200),
     ]);
 
     return Response.json({
@@ -39,6 +40,7 @@ export default async function(req: Request) {
         occurred_at: item.occurred_at,
         replied_at: item.replied_at,
         error: item.error || "",
+        automation_id: item.automation_id || "",
       })),
       messages: (messages || []).map((item: any) => ({
         id: item.id,
@@ -48,6 +50,17 @@ export default async function(req: Request) {
         status: item.status,
         occurred_at: item.occurred_at,
         sent_at: item.sent_at,
+        error: item.error || "",
+        automation_id: item.automation_id || "",
+      })),
+      events: (events || []).map((item: any) => ({
+        id: item.id,
+        provider_event_id: item.provider_event_id,
+        event_type: item.event_type,
+        status: item.status,
+        automation_id: item.automation_id || "",
+        received_at: item.received_at,
+        processed_at: item.processed_at,
         error: item.error || "",
       })),
       conversations: (conversations || []).map((item: any) => ({
