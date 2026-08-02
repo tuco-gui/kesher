@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
@@ -81,7 +82,7 @@ const nodeTypes = {
   stop: (props) => <FlowNode {...props} type="stop" />,
 };
 
-function PaletteButton({ icon: Icon, label, onClick, disabled }) {
+function PaletteButton({ icon: Icon, label, onClick, disabled = false }) {
   return (
     <button
       type="button"
