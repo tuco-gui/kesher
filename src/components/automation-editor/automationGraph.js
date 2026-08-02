@@ -157,6 +157,18 @@ export function createLegacyGraph(automation = {}) {
   const config = automation.config || {};
   if (config.visual_builder?.nodes?.length) return sanitizeGraph(config.visual_builder);
 
+  if (config.template_id === 'lead-quiz') {
+    const nodes = [
+      { id: 'trigger-template', type: 'trigger', position: { x: 60, y: 180 }, data: { label: 'Mensagem recebida', trigger: 'message' } },
+      { id: 'message-intro', type: 'message', position: { x: 350, y: 180 }, data: { label: 'Apresentação da enquete', mode: 'template', text: 'Olá! Posso fazer uma pergunta rápida para entender o que você precisa?', tone: 'amigavel', delivery: 'message' } },
+      { id: 'condition-quiz', type: 'condition', position: { x: 650, y: 180 }, data: { label: 'Pergunta de qualificação', match: 'contains', keywords: ['opção 1', 'opção 2'] } },
+      { id: 'message-result', type: 'message', position: { x: 950, y: 180 }, data: { label: 'Resposta conforme interesse', mode: 'template', text: 'Perfeito. Vou encaminhar a informação adequada para você.', tone: 'amigavel', delivery: 'message' } },
+      { id: 'stop-template', type: 'stop', position: { x: 1250, y: 180 }, data: { label: 'Encerrar qualificação' } },
+    ];
+    const edges = nodes.slice(0, -1).map((node, index) => ({ id: edgeId(node.id, nodes[index + 1].id, index), source: node.id, target: nodes[index + 1].id }));
+    return sanitizeGraph({ nodes, edges, viewport: { x: 0, y: 0, zoom: 0.8 } });
+  }
+
   const isMessageTrigger = automation.automation_type === 'dm_welcome'
     || (automation.automation_type === 'keyword_trigger' && config.trigger_event === 'message');
   const hasKeywords = automation.automation_type === 'keyword_trigger';
