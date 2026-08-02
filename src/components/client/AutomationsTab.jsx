@@ -9,7 +9,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Bell, Facebook, GitBranch, Instagram, MapPin, MessageCircle, MessageSquare, Pencil, Plus, Trash2, Zap } from 'lucide-react';
+import { Facebook, GitBranch, Instagram, MapPin, MessageCircle, Pencil, Plus, Trash2, Zap } from 'lucide-react';
 import { useToast } from '@/components/ui/use-toast';
 
 const channelDefinitions = {
