@@ -27,7 +27,7 @@ const channelDefinitions = {
     types: [
       { value: 'auto_reply_comment', label: 'Responder comentários' },
       { value: 'dm_welcome', label: 'Responder mensagens do Direct' },
-      { value: 'keyword_trigger', label: 'Enviar Direct por palavra-chave em comentário' },
+      { value: 'keyword_trigger', label: 'Responder comentário por palavra-chave' },
     ],
   },
   facebook_page: {
@@ -188,6 +188,7 @@ export default function AutomationsTab({ clientId, channels = [] }) {
         config.message_templates = messages;
       }
       if (autoType === 'keyword_trigger') {
+        config.trigger_event = selectedChannel.channel_type === 'messenger' ? 'message' : 'comment';
         const parsedKeywords = keywords.split(',').map((value) => value.trim()).filter(Boolean);
         if (!parsedKeywords.length) {
           toast({ title: 'Palavra-chave obrigatória', description: 'Informe pelo menos uma palavra-chave separada por vírgula.', variant: 'destructive' });
