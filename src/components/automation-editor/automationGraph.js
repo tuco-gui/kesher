@@ -239,6 +239,77 @@ export function buildVisualDraftConfig(currentConfig = {}, graph = {}) {
   };
 }
 
+
+function conditionMatches(node, text) {
+  const normalized = String(text || '').trim().toLowerCase();
+  const keywords = Array.isArray(node.data?.keywords) ? node.data.keywords : [];
+  const match = node.data?.match || 'contains';
+
+  return keywords.some((keyword) => {
+    const candidate = String(keyword || '').trim().toLowerCase();
+    if (!candidate) return false;
+    if (match === 'exact') return normalized === candidate;
+    if (match === 'startsWith') return normalized.startsWith(candidate);
+    return normalized.includes(candidate);
+  });
+}
+
+export function simulateGraph(graph = {}, input = {}) {
+  const validation = validateGraph(graph);
+  if (!validation.valid) {
+    return {
+      matched: false,
+      steps: [],
+      preview: null,
+      errors: [...validation.errors],
+    };
+  }
+
+  const { nodes, edges } = validation.graph;
+  const byId = new Map(nodes.map((node) => [node.id, node]));
+  const trigger = nodes.find((node) => node.type === 'trigger');
+
+  if (!trigger || trigger.data.trigger !== input.eventType) {
+    return { matched: false, steps: [], preview: null, errors: [] };
+  }
+
+  const steps = [trigger];
+  const visited = new Set([trigger.id]);
+  let current = trigger;
+
+  while (current && current.type !== 'stop' && steps.length <= MAX_NODES) {
+    if (current.type === 'condition' && !conditionMatches(current, input.text)) {
+      return { matched: false, steps, preview: null, errors: [] };
+    }
+
+    const nextEdge = edges.find((edge) => edge.source === current.id);
+    if (!nextEdge || visited.has(nextEdge.target)) break;
+
+    const nextNode = byId.get(nextEdge.target);
+    if (!nextNode) break;
+    visited.add(nextNode.id);
+    steps.push(nextNode);
+    current = nextNode;
+  }
+
+  const message = steps.find((step) => step.type === 'message');
+  const reachedStop = steps.some((step) => step.type === 'stop');
+
+  return {
+    matched: Boolean(message && reachedStop),
+    steps,
+    preview: message && reachedStop
+      ? {
+          mode: message.data.mode,
+          text: message.data.mode === 'ai' ? null : message.data.text,
+          tone: message.data.tone,
+          delivery: message.data.delivery,
+        }
+      : null,
+    errors: reachedStop ? [] : ['A simulação não alcançou o encerramento.'],
+  };
+}
+
 export function createDraftNode(type, index = 0) {
   const defaults = {
     trigger: { label: 'Novo gatilho', trigger: 'comment' },
