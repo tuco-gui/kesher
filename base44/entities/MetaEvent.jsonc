@@ -17,6 +17,9 @@
     "external_account_id": {
       "type": "string"
     },
+    "automation_id": {
+      "type": "string"
+    },
     "status": {
       "type": "string",
       "enum": [
