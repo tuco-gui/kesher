@@ -13,7 +13,7 @@ import {
   useNodesState,
 } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { ArrowLeft, Bot, CheckCircle2, CircleStop, FlaskConical, GitBranch, MessageSquare, Plus, Save, ShieldAlert, Trash2, Zap } from 'lucide-react';
+import { ArrowLeft, Bot, CheckCircle2, CircleStop, FlaskConical, GitBranch, History, MessageSquare, Plus, RotateCcw, Save, ShieldAlert, Trash2, Zap } from 'lucide-react';
 import { base44 } from '@/api/base44Client';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -26,6 +26,7 @@ import {
   buildVisualDraftConfig,
   createDraftNode,
   createLegacyGraph,
+  restoreVisualBuilderVersion,
   simulateGraph,
   validateGraph,
 } from '@/components/automation-editor/automationGraph';
@@ -111,6 +112,7 @@ export default function AutomationEditor() {
   const [simulationEvent, setSimulationEvent] = useState('comment');
   const [simulationText, setSimulationText] = useState('');
   const [simulationResult, setSimulationResult] = useState(null);
+  const [restoredVersion, setRestoredVersion] = useState(null);
   const [nodes, setNodes, onNodesChange] = useNodesState([]);
   const [edges, setEdges, onEdgesChange] = useEdgesState([]);
 
@@ -159,6 +161,13 @@ export default function AutomationEditor() {
     () => nodes.find((node) => node.id === selectedNodeId) || null,
     [nodes, selectedNodeId],
   );
+
+  const visualVersions = useMemo(() => {
+    const versions = Array.isArray(automation?.config?.visual_builder_versions)
+      ? automation.config.visual_builder_versions
+      : [];
+    return [...versions].reverse();
+  }, [automation]);
 
   const onConnect = useCallback((connection) => {
     if (!connection.source || !connection.target || connection.source === connection.target) return;
@@ -220,6 +229,21 @@ export default function AutomationEditor() {
     setSimulationResult(result);
   };
 
+  const restoreVersion = (snapshot) => {
+    const restoredGraph = restoreVisualBuilderVersion(snapshot);
+    const restoredValidation = validateGraph(restoredGraph);
+    setNodes(restoredGraph.nodes);
+    setEdges(restoredGraph.edges);
+    setValidation(restoredValidation);
+    setSelectedNodeId('');
+    setSimulationResult(null);
+    setRestoredVersion(snapshot.version_number || '?');
+    toast({
+      title: `Versão ${snapshot.version_number || ''} carregada`,
+      description: 'A restauração está somente no editor. Salve o rascunho para registrá-la como uma nova versão.',
+    });
+  };
+
   const saveDraft = async () => {
     const result = runValidation();
     setSaving(true);
@@ -250,6 +274,7 @@ export default function AutomationEditor() {
         config: nextConfig,
         status: 'pausada',
       }));
+      setRestoredVersion(null);
       toast({
         title: 'Rascunho salvo',
         description: 'Execução Meta permanece desativada. Nenhuma mensagem foi enviada.',
@@ -296,6 +321,9 @@ export default function AutomationEditor() {
 
         <div className="mb-4 rounded-xl border border-zinc-300 bg-zinc-950 px-4 py-3 text-sm text-white">
           Este editor não envia mensagens, não ativa webhooks e não altera a integração Meta. Ele salva somente um rascunho pausado.
+          {restoredVersion && (
+            <span className="ml-2 font-semibold text-amber-300">Versão {restoredVersion} carregada em memória; salve para criar uma nova versão.</span>
+          )}
         </div>
 
         <div className="grid min-h-[720px] gap-4 xl:grid-cols-[240px_minmax(0,1fr)_320px]">
@@ -462,6 +490,33 @@ export default function AutomationEditor() {
                 <ul className="mt-3 space-y-2 text-sm text-zinc-600">
                   {validation.errors.slice(0, 5).map((error) => <li key={error}>• {error}</li>)}
                 </ul>
+              )}
+            </Card>
+
+            <Card className="p-4">
+              <div className="flex items-center gap-2">
+                <History className="h-5 w-5 text-[#C4191F]" />
+                <h2 className="font-heading text-sm font-bold">Histórico do rascunho</h2>
+              </div>
+              <p className="mt-2 text-xs text-zinc-500">Até cinco versões anteriores. Restaurar apenas carrega uma cópia no editor; o histórico original não é apagado.</p>
+              {visualVersions.length === 0 ? (
+                <p className="mt-3 rounded-lg border border-dashed border-zinc-300 px-3 py-3 text-sm text-zinc-500">O histórico aparecerá após o próximo salvamento.</p>
+              ) : (
+                <div className="mt-3 space-y-2">
+                  {visualVersions.map((snapshot, index) => (
+                    <div key={`${snapshot.version_number || 'sem-versao'}-${snapshot.saved_at || index}`} className="flex items-center justify-between gap-3 rounded-lg border border-zinc-200 bg-zinc-50 px-3 py-2">
+                      <div className="min-w-0">
+                        <p className="text-sm font-semibold text-zinc-900">Versão {snapshot.version_number || '?'}</p>
+                        <p className="truncate text-xs text-zinc-500">
+                          {snapshot.saved_at ? new Date(snapshot.saved_at).toLocaleString('pt-BR') : 'Data não registrada'}
+                        </p>
+                      </div>
+                      <Button type="button" variant="outline" size="sm" onClick={() => restoreVersion(snapshot)}>
+                        <RotateCcw className="mr-1.5 h-3.5 w-3.5" /> Restaurar
+                      </Button>
+                    </div>
+                  ))}
+                </div>
               )}
             </Card>
 
