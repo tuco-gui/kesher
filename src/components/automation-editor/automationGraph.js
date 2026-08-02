@@ -170,8 +170,8 @@ export function createLegacyGraph(automation = {}) {
     },
   };
 
-  const nodes = [trigger];
-  const edges = [];
+  const nodes = /** @type {any[]} */ ([trigger]);
+  const edges = /** @type {any[]} */ ([]);
   let previousId = trigger.id;
 
   if (hasKeywords) {
