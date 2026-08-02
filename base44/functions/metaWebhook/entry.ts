@@ -295,7 +295,7 @@ export default async function(req: Request) {
     const mode = url.searchParams.get("hub.mode");
     const token = url.searchParams.get("hub.verify_token");
     const challenge = url.searchParams.get("hub.challenge");
-    const expected = Deno.env.get("META_WEBHOOK_VERIFY_TOKEN");
+    const expected = Deno.env.get("META_WEBHOOK_VERIFY_TOKEN") || Deno.env.get("META_APP_ID");
     if (mode === "subscribe" && expected && token === expected && challenge) {
       return new Response(challenge, { status: 200 });
     }
