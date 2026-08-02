@@ -75,26 +75,21 @@ export default async function(req: Request) {
     const page = (accounts?.data || []).find((item: any) => String(item.id) === pageId);
     if (!page?.access_token) return json({ error: "A Página não está mais autorizada" }, 409);
 
-    const targetId = channel.channel_type === "instagram"
-      ? String(channel?.config?.instagram_user_id || "")
-      : pageId;
-    if (!targetId) return json({ error: "Conta profissional do Instagram não identificada" }, 409);
-
+    // Este app usa Instagram profissional vinculado a uma Página via Facebook Login.
+    // Nesse modelo, a conta é habilitada para webhooks assinando a Página vinculada.
+    const targetId = pageId;
     const subscribedFields = channel.channel_type === "instagram"
       ? automationType === "auto_reply_comment"
-        ? ["comments"]
-        : automationType === "dm_welcome"
-          ? ["messages"]
-          : ["comments", "messages"]
+        ? ["feed"]
+        : ["messages", "messaging_postbacks"]
       : channel.channel_type === "messenger"
         ? ["messages", "messaging_postbacks"]
         : ["feed"];
 
     const params = new URLSearchParams({ subscribed_fields: subscribedFields.join(",") });
-    const subscriptionToken = channel.channel_type === "instagram" ? userToken : page.access_token;
     const subscription = await graph(
       `${encodeURIComponent(targetId)}/subscribed_apps?${params.toString()}`,
-      subscriptionToken,
+      page.access_token,
       version,
       { method: "POST" },
     );
