@@ -194,7 +194,7 @@ async function processComment(base44: any, channel: any, event: any, client: any
       automation_id: automation.id,
       error: error instanceof Error ? error.message : "Falha ao responder comentário",
     });
-    return { stored: true, automated: false, error: true };
+    return { stored: true, automated: false, error: true, automation_id: automation.id };
   }
 }
 
@@ -279,7 +279,7 @@ async function processMessage(base44: any, channel: any, event: any, client: any
       automation_id: automation.id,
       error: error instanceof Error ? error.message : "Falha ao responder mensagem",
     });
-    return { stored: true, automated: false, error: true };
+    return { stored: true, automated: false, error: true, automation_id: automation.id };
   }
 }
 
