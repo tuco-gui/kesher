@@ -187,7 +187,7 @@ async function processComment(base44: any, channel: any, event: any, client: any
       reply_text: reply,
       replied_at: new Date().toISOString(),
     });
-    return { stored: true, automated: true };
+    return { stored: true, automated: true, automation_id: automation.id };
   } catch (error) {
     await base44.asServiceRole.entities.MetaComment.update(comment.id, {
       status: "failed",
@@ -272,7 +272,7 @@ async function processMessage(base44: any, channel: any, event: any, client: any
       sent_at: new Date().toISOString(),
     });
     await base44.asServiceRole.entities.MetaMessage.update(message.id, { automation_id: automation.id });
-    return { stored: true, automated: true };
+    return { stored: true, automated: true, automation_id: automation.id };
   } catch (error) {
     await base44.asServiceRole.entities.MetaMessage.update(message.id, {
       status: "failed",
