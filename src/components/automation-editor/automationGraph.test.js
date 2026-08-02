@@ -61,6 +61,27 @@ test('preserves legacy config and disables execution when saving visual draft', 
   assert.equal(nextConfig.visual_builder.schema_version, 1);
 });
 
+test('creates bounded immutable visual draft history', () => {
+  const firstGraph = createLegacyGraph({
+    automation_type: 'dm_welcome',
+    config: { message_templates: ['Primeira resposta'] },
+  });
+  const firstConfig = buildVisualDraftConfig({ mode: 'manual' }, firstGraph);
+  const changedGraph = {
+    ...firstGraph,
+    nodes: firstGraph.nodes.map((node) => node.type === 'message'
+      ? { ...node, data: { ...node.data, text: 'Segunda resposta' } }
+      : node),
+  };
+  const secondConfig = buildVisualDraftConfig(firstConfig, changedGraph);
+
+  assert.equal(firstConfig.visual_builder.version_number, 1);
+  assert.equal(secondConfig.visual_builder.version_number, 2);
+  assert.equal(secondConfig.visual_builder_versions.length, 1);
+  assert.equal(secondConfig.visual_builder_versions[0].nodes.find((node) => node.type === 'message').data.text, 'Primeira resposta');
+  assert.equal(firstConfig.visual_builder_versions.length, 0);
+});
+
 test('simulates keyword flow locally without producing external actions', () => {
   const graph = createLegacyGraph({
     automation_type: 'keyword_trigger',
