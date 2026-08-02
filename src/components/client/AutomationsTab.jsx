@@ -169,7 +169,7 @@ export default function AutomationsTab({ clientId, channels = [] }) {
       return;
     }
 
-    const config = { ...(editTarget?.config || {}), mode, response_tone: tone };
+    const config = { mode, response_tone: tone };
     if (autoType === 'auto_reply_review') {
       const positive = validateTemplates(templates, 'Template positivo');
       const negative = validateTemplates(negativeTemplates, 'Template negativo');
@@ -183,8 +183,6 @@ export default function AutomationsTab({ clientId, channels = [] }) {
       const messages = validateTemplates(templates, 'Mensagem');
       if (!messages) return;
       config.message_templates = messages;
-      delete config.positive_templates;
-      delete config.negative_templates;
       if (autoType === 'keyword_trigger') {
         const parsedKeywords = keywords.split(',').map((value) => value.trim()).filter(Boolean);
         if (!parsedKeywords.length) {
