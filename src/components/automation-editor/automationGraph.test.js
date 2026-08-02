@@ -6,6 +6,7 @@ import {
   sanitizeGraph,
   validateGraph,
   buildVisualDraftConfig,
+  simulateGraph,
 } from './automationGraph.js';
 
 test('converts a keyword automation into a safe paused draft graph', () => {
@@ -58,6 +59,25 @@ test('preserves legacy config and disables execution when saving visual draft', 
   assert.equal(nextConfig.execution_enabled, false);
   assert.equal(nextConfig.editor_mode, 'visual_draft');
   assert.equal(nextConfig.visual_builder.schema_version, 1);
+});
+
+test('simulates keyword flow locally without producing external actions', () => {
+  const graph = createLegacyGraph({
+    automation_type: 'keyword_trigger',
+    config: {
+      keywords: ['catálogo'],
+      message_templates: ['Vou enviar no Direct.'],
+    },
+  });
+
+  const matched = simulateGraph(graph, { eventType: 'comment', text: 'Quero o catálogo' });
+  const unmatched = simulateGraph(graph, { eventType: 'comment', text: 'Bom dia' });
+
+  assert.equal(matched.matched, true);
+  assert.equal(matched.steps.some((step) => step.type === 'message'), true);
+  assert.equal(matched.preview.delivery, 'private_reply');
+  assert.equal(unmatched.matched, false);
+  assert.equal(unmatched.preview, null);
 });
 
 test('rejects graphs with orphan nodes or no stop path', () => {
