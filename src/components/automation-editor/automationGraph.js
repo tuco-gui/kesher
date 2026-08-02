@@ -228,6 +228,40 @@ export function createLegacyGraph(automation = {}) {
     return sanitizeGraph({ nodes, edges, viewport: { x: 0, y: 0, zoom: 0.8 } });
   }
 
+  if (config.template_id === 'faq-ai') {
+    const nodes = [
+      { id: 'trigger-faq-template', type: 'trigger', position: { x: 40, y: 180 }, data: { label: 'Mensagem recebida no Direct', trigger: 'message' } },
+      { id: 'ai-faq-template', type: 'ai_response', position: { x: 340, y: 180 }, data: { label: 'Responder pergunta frequente com IA', mode: 'ai', text: '', tone: 'amigavel', delivery: 'message' } },
+      { id: 'handoff-faq-template', type: 'transfer_human', position: { x: 640, y: 180 }, data: { label: 'Transferir quando a IA nao resolver', value: 'atendimento_humano' } },
+      { id: 'stop-faq-template', type: 'stop', position: { x: 940, y: 180 }, data: { label: 'Encerrar atendimento' } },
+    ];
+    const edges = nodes.slice(0, -1).map((node, index) => ({ id: edgeId(node.id, nodes[index + 1].id, index), source: node.id, target: nodes[index + 1].id }));
+    return sanitizeGraph({ nodes, edges, viewport: { x: 0, y: 0, zoom: 0.8 } });
+  }
+
+  if (config.template_id === 'story-reply') {
+    const nodes = [
+      { id: 'trigger-story-template', type: 'trigger', position: { x: 40, y: 180 }, data: { label: 'Resposta ou reacao ao Story', trigger: 'story_reply', content_id: '' } },
+      { id: 'message-story-template', type: 'message', position: { x: 340, y: 180 }, data: { label: 'Responder no Direct', mode: 'template', text: 'Obrigado por interagir com nosso Story. Como podemos ajudar?', tone: 'amigavel', delivery: 'private_reply' } },
+      { id: 'stop-story-template', type: 'stop', position: { x: 640, y: 180 }, data: { label: 'Encerrar resposta ao Story' } },
+    ];
+    const edges = nodes.slice(0, -1).map((node, index) => ({ id: edgeId(node.id, nodes[index + 1].id, index), source: node.id, target: nodes[index + 1].id }));
+    return sanitizeGraph({ nodes, edges, viewport: { x: 0, y: 0, zoom: 0.85 } });
+  }
+
+  if (config.template_id === 'vip-dm') {
+    const keywords = Array.isArray(config.keywords) && config.keywords.length ? config.keywords : ['vip'];
+    const nodes = [
+      { id: 'trigger-vip-template', type: 'trigger', position: { x: 40, y: 180 }, data: { label: 'Palavra-chave recebida no Direct', trigger: 'dm_keyword', keywords } },
+      { id: 'condition-vip-template', type: 'condition', position: { x: 340, y: 180 }, data: { label: 'Confirmar palavra-chave VIP', match: 'contains', keywords } },
+      { id: 'tag-vip-template', type: 'tag', position: { x: 640, y: 180 }, data: { label: 'Adicionar a lista VIP', value: 'lista_vip' } },
+      { id: 'message-vip-template', type: 'message', position: { x: 940, y: 180 }, data: { label: 'Confirmar entrada na lista VIP', mode: 'template', text: 'Pronto! Voce entrou na lista VIP e recebera as proximas informacoes por aqui.', tone: 'amigavel', delivery: 'message' } },
+      { id: 'stop-vip-template', type: 'stop', position: { x: 1240, y: 180 }, data: { label: 'Encerrar cadastro VIP' } },
+    ];
+    const edges = nodes.slice(0, -1).map((node, index) => ({ id: edgeId(node.id, nodes[index + 1].id, index), source: node.id, target: nodes[index + 1].id }));
+    return sanitizeGraph({ nodes, edges, viewport: { x: 0, y: 0, zoom: 0.75 } });
+  }
+
   if (config.template_id === 'phone-capture') {
     const nodes = [
       { id: 'trigger-phone-template', type: 'trigger', position: { x: 40, y: 180 }, data: { label: 'Mensagem recebida no Direct', trigger: 'message' } },
