@@ -1,4 +1,8 @@
-const ALLOWED_NODE_TYPES = new Set([\n  'trigger', 'condition', 'message', 'image', 'video', 'buttons', 'delay',\n  'ai_response', 'tag', 'crm_update', 'webhook', 'http_request',\n  'transfer_human', 'note', 'stop',\n]);
+const ALLOWED_NODE_TYPES = new Set([
+  'trigger', 'condition', 'message', 'image', 'video', 'buttons', 'delay',
+  'ai_response', 'tag', 'crm_update', 'webhook', 'http_request',
+  'transfer_human', 'note', 'stop',
+]);
 const MAX_NODES = 30;
 const MAX_EDGES = 40;
 const MAX_TEXT_LENGTH = 1200;
