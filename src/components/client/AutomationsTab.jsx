@@ -171,18 +171,22 @@ export default function AutomationsTab({ clientId, channels = [] }) {
 
     const config = { mode, response_tone: tone };
     if (autoType === 'auto_reply_review') {
-      const positive = validateTemplates(templates, 'Template positivo');
-      const negative = validateTemplates(negativeTemplates, 'Template negativo');
-      if (!positive || !negative) return;
-      config.positive_templates = positive;
-      config.negative_templates = negative;
+      if (mode === 'manual') {
+        const positive = validateTemplates(templates, 'Resposta para avaliação positiva');
+        const negative = validateTemplates(negativeTemplates, 'Resposta para avaliação negativa');
+        if (!positive || !negative) return;
+        config.positive_templates = positive;
+        config.negative_templates = negative;
+      }
     } else if (autoType === 'review_notification') {
       config.notification_numbers = numbers;
       config.notify_only_negative = notifyOnlyNegative;
     } else {
-      const messages = validateTemplates(templates, 'Mensagem');
-      if (!messages) return;
-      config.message_templates = messages;
+      if (mode === 'manual') {
+        const messages = validateTemplates(templates, 'Resposta automática');
+        if (!messages) return;
+        config.message_templates = messages;
+      }
       if (autoType === 'keyword_trigger') {
         const parsedKeywords = keywords.split(',').map((value) => value.trim()).filter(Boolean);
         if (!parsedKeywords.length) {
@@ -335,14 +339,15 @@ export default function AutomationsTab({ clientId, channels = [] }) {
                   <div><Label>Tom</Label><Select value={tone} onValueChange={setTone}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{toneOptions.map((option) => <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>)}</SelectContent></Select></div>
                 )}
                 {autoType === 'keyword_trigger' && <div><Label>Palavras-chave</Label><Input value={keywords} onChange={(event) => setKeywords(event.target.value)} placeholder="preço, orçamento, catálogo" /><p className="mt-1 text-xs text-muted-foreground">Separe palavras ou frases por vírgula.</p></div>}
-                <div>
-                  <Label>{autoType === 'auto_reply_review' ? 'Respostas para avaliações positivas' : 'Mensagens de resposta'}</Label>
+                {mode === 'manual' && <div>
+                  <Label>{autoType === 'auto_reply_review' ? 'Respostas para avaliações positivas' : 'Respostas automáticas predefinidas'}</Label>
                   {templates.map((template, index) => (
                     <div key={index} className="mt-2 flex gap-2"><Textarea value={template} onChange={(event) => setTemplates(templates.map((item, itemIndex) => itemIndex === index ? event.target.value : item))} rows={3} placeholder="Escreva uma resposta adequada a este canal..." />{templates.length > 1 && <Button type="button" variant="ghost" onClick={() => setTemplates(templates.filter((_, itemIndex) => itemIndex !== index))}><Trash2 className="h-4 w-4" /></Button>}</div>
                   ))}
                   {templates.length < 5 && <Button type="button" variant="outline" size="sm" className="mt-2" onClick={() => setTemplates([...templates, ''])}><Plus className="mr-1 h-4 w-4" /> Adicionar variação</Button>}
-                </div>
-                {autoType === 'auto_reply_review' && (
+                  <p className="mt-2 text-xs text-muted-foreground">Estas respostas serão enviadas automaticamente quando a regra estiver ativa. Não existe fila de revisão no modo predefinido.</p>
+                </div>}
+                {autoType === 'auto_reply_review' && mode === 'manual' && (
                   <div>
                     <Label>Respostas para avaliações negativas</Label>
                     {negativeTemplates.map((template, index) => (
@@ -355,7 +360,7 @@ export default function AutomationsTab({ clientId, channels = [] }) {
 
             {selectedChannel && ['instagram', 'facebook_page', 'messenger'].includes(selectedChannel.channel_type) && (
               <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-                Automações Meta são criadas pausadas. A ativação ocorrerá somente após validar eventos, permissões e prevenção de respostas duplicadas.
+                A automação será criada pausada. O próprio Kesher fará a validação técnica do canal antes da ativação; você não precisará configurar cada automação no painel da Meta.
               </div>
             )}
           </div>
