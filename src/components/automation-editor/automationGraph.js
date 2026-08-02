@@ -228,6 +228,46 @@ export function createLegacyGraph(automation = {}) {
     return sanitizeGraph({ nodes, edges, viewport: { x: 0, y: 0, zoom: 0.8 } });
   }
 
+  if (config.template_id === 'live-game') {
+    const keywords = Array.isArray(config.keywords) && config.keywords.length ? config.keywords : ['quero', 'ganhei'];
+    const nodes = [
+      { id: 'trigger-live-game', type: 'trigger', position: { x: 40, y: 180 }, data: { label: 'Comentario durante a Live', trigger: 'live_comment', keywords } },
+      { id: 'condition-live-game', type: 'condition', position: { x: 340, y: 180 }, data: { label: 'Validar palavra-chave da dinamica', match: 'contains', keywords } },
+      { id: 'message-live-public', type: 'message', position: { x: 640, y: 100 }, data: { label: 'Confirmar participacao uma vez', mode: 'template', text: 'Participacao registrada. Confira seu Direct.', tone: 'amigavel', delivery: 'public_reply' } },
+      { id: 'message-live-private', type: 'message', position: { x: 940, y: 180 }, data: { label: 'Entregar recompensa no Direct', mode: 'template', text: 'Obrigado por participar da Live. Aqui estao as informacoes da dinamica.', tone: 'amigavel', delivery: 'private_reply' } },
+      { id: 'tag-live-game', type: 'tag', position: { x: 1240, y: 180 }, data: { label: 'Marcar participante da Live', value: 'participante_live' } },
+      { id: 'stop-live-game', type: 'stop', position: { x: 1540, y: 180 }, data: { label: 'Encerrar participacao' } },
+    ];
+    const edges = nodes.slice(0, -1).map((node, index) => ({ id: edgeId(node.id, nodes[index + 1].id, index), source: node.id, target: nodes[index + 1].id }));
+    return sanitizeGraph({ nodes, edges, viewport: { x: 0, y: 0, zoom: 0.7 } });
+  }
+
+  if (config.template_id === 'affiliate-products') {
+    const keywords = Array.isArray(config.keywords) && config.keywords.length ? config.keywords : ['link', 'produto', 'quero'];
+    const nodes = [
+      { id: 'trigger-affiliate', type: 'trigger', position: { x: 40, y: 180 }, data: { label: 'Comentario em publicacao de produto', trigger: 'comment_any', keywords } },
+      { id: 'condition-affiliate', type: 'condition', position: { x: 340, y: 180 }, data: { label: 'Identificar produto solicitado', match: 'contains', keywords } },
+      { id: 'message-affiliate-public', type: 'message', position: { x: 640, y: 100 }, data: { label: 'Avisar envio no Direct', mode: 'template', text: 'Enviei o link solicitado no seu Direct.', tone: 'amigavel', delivery: 'public_reply' } },
+      { id: 'message-affiliate-private', type: 'message', position: { x: 940, y: 180 }, data: { label: 'Enviar link do produto', mode: 'template', text: 'Aqui esta o link do produto solicitado. Verifique os detalhes antes da compra.', tone: 'amigavel', delivery: 'private_reply' } },
+      { id: 'tag-affiliate', type: 'tag', position: { x: 1240, y: 180 }, data: { label: 'Registrar interesse no produto', value: 'interesse_afiliado' } },
+      { id: 'stop-affiliate', type: 'stop', position: { x: 1540, y: 180 }, data: { label: 'Encerrar entrega do link' } },
+    ];
+    const edges = nodes.slice(0, -1).map((node, index) => ({ id: edgeId(node.id, nodes[index + 1].id, index), source: node.id, target: nodes[index + 1].id }));
+    return sanitizeGraph({ nodes, edges, viewport: { x: 0, y: 0, zoom: 0.7 } });
+  }
+
+  if (config.template_id === 'ai-conversation') {
+    const nodes = [
+      { id: 'trigger-ai-conversation', type: 'trigger', position: { x: 40, y: 180 }, data: { label: 'Mensagem recebida no Direct', trigger: 'message' } },
+      { id: 'ai-conversation-answer', type: 'ai_response', position: { x: 340, y: 180 }, data: { label: 'Compreender intencao e responder', mode: 'ai', text: '', tone: 'amigavel', delivery: 'message' } },
+      { id: 'crm-ai-conversation', type: 'crm_update', position: { x: 640, y: 180 }, data: { label: 'Registrar intencao no CRM', value: 'intencao_detectada' } },
+      { id: 'handoff-ai-conversation', type: 'transfer_human', position: { x: 940, y: 180 }, data: { label: 'Encaminhar quando necessario', value: 'atendimento_humano' } },
+      { id: 'stop-ai-conversation', type: 'stop', position: { x: 1240, y: 180 }, data: { label: 'Encerrar conversa orientada' } },
+    ];
+    const edges = nodes.slice(0, -1).map((node, index) => ({ id: edgeId(node.id, nodes[index + 1].id, index), source: node.id, target: nodes[index + 1].id }));
+    return sanitizeGraph({ nodes, edges, viewport: { x: 0, y: 0, zoom: 0.75 } });
+  }
+
   if (config.template_id === 'faq-ai') {
     const nodes = [
       { id: 'trigger-faq-template', type: 'trigger', position: { x: 40, y: 180 }, data: { label: 'Mensagem recebida no Direct', trigger: 'message' } },
