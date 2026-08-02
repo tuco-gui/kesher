@@ -396,6 +396,8 @@ export default async function(req: Request) {
 
       await base44.asServiceRole.entities.MetaEvent.update(storedEvent.id, {
         status: result.error ? "error" : result.duplicate ? "ignored" : "processed",
+        automation_id: result.automation_id || "",
+        error: result.error ? "Falha ao executar a automação. Consulte o comentário ou a mensagem vinculada." : "",
         processed_at: new Date().toISOString(),
       });
       results.push(result);
