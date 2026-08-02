@@ -28,7 +28,7 @@ export default async function() {
     if (schema !== 'public') headers['Accept-Profile'] = schema;
     const response = await fetch(baseUrl + '/rest/v1/', { headers });
     const payload = response.ok ? await response.json() : {};
-    const paths = Object.keys(payload?.paths || {});
+    const paths = Object.keys(payload?.paths || {})
       .filter((path) => path.startsWith('/rpc/'))
       .sort();
     catalogs.push({ schema, status: response.status, rpc_paths: paths });
