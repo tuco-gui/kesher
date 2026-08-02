@@ -130,14 +130,53 @@ export default function AutomationsTab({ clientId, channels = [] }) {
     setGalleryOpen(true);
   };
 
-  const openTemplate = (template) => {
-    setEditTarget(null);
-    resetForChannel(template.channelId);
-    setChannelId(template.channelId);
-    setAutoType(template.automationType);
-    setName(template.name || 'Nova automação');
-    setKeywords(template.keywords || '');
-    setDialogOpen(true);
+  const openTemplate = async (template) => {
+    const templateChannel = channels.find((channel) => channel.id === template.channelId);
+    if (!templateChannel) return;
+
+    if (!['instagram', 'facebook_page', 'messenger'].includes(templateChannel.channel_type)) {
+      setEditTarget(null);
+      resetForChannel(template.channelId);
+      setChannelId(template.channelId);
+      setAutoType(template.automationType);
+      setName(template.name || 'Nova automação');
+      setKeywords(template.keywords || '');
+      setDialogOpen(true);
+      return;
+    }
+
+    try {
+      const keywordValues = String(template.keywords || '').split(',').map((value) => value.trim()).filter(Boolean);
+      const response = await base44.functions.invoke('manageClientResource', {
+        action: 'create',
+        resource: 'automation',
+        client_id: clientId,
+        data: {
+          name: template.name || 'Nova automação',
+          channel_id: template.channelId,
+          automation_type: template.automationType,
+          status: 'pausada',
+          config: {
+            template_id: template.id,
+            template_title: template.title,
+            mode: template.id === 'faq-ai' ? 'ia' : 'manual',
+            response_tone: 'amigavel',
+            keywords: keywordValues,
+            message_templates: template.automationType === 'keyword_trigger'
+              ? ['Olá! Recebi seu interesse e vou enviar as informações por aqui.']
+              : ['Olá! Como posso ajudar você?'],
+            execution_enabled: false,
+            editor_mode: 'visual_draft',
+          },
+        },
+      });
+      const created = response.data?.item;
+      if (!created?.id) throw new Error('O Kesher não confirmou a criação do rascunho.');
+      await load();
+      navigate(`/client/${clientId}/automations/${created.id}/editor`, { state: { builderMode: 'basic' } });
+    } catch (error) {
+      toast({ title: 'Não foi possível criar o modelo', description: error.message, variant: 'destructive' });
+    }
   };
 
   useEffect(() => {
