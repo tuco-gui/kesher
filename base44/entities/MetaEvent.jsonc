@@ -1,0 +1,72 @@
+{
+  "name": "MetaEvent",
+  "type": "object",
+  "properties": {
+    "client_id": {
+      "type": "string"
+    },
+    "channel_id": {
+      "type": "string"
+    },
+    "provider_event_id": {
+      "type": "string"
+    },
+    "event_type": {
+      "type": "string"
+    },
+    "external_account_id": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "processed",
+        "ignored",
+        "error"
+      ],
+      "default": "pending"
+    },
+    "payload": {
+      "type": "object"
+    },
+    "error": {
+      "type": "string"
+    },
+    "received_at": {
+      "type": "string"
+    },
+    "processed_at": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "client_id",
+    "channel_id",
+    "provider_event_id",
+    "event_type",
+    "status"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
