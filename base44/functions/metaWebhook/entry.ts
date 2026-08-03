@@ -33,7 +33,17 @@ async function graph(path: string, token: string, method = "GET", body?: unknown
     body: body ? JSON.stringify(body) : undefined,
   });
   const payload = await response.json();
-  if (!response.ok) throw new Error(payload?.error?.message || "Falha ao comunicar com a Meta.");
+  if (!response.ok) {
+    const metaError = payload?.error || {};
+    const code = metaError.code ? ` (#${metaError.code})` : "";
+    if (Number(metaError.code) === 3) {
+      throw new Error(
+        `A Meta recusou esta ação${code}: o aplicativo não possui a capacidade necessária para enviar esta resposta. ` +
+        "Para Direct do Instagram, confirme instagram_manage_messages com Acesso Avançado no aplicativo Meta e reautorize o canal."
+      );
+    }
+    throw new Error(`${metaError.message || "Falha ao comunicar com a Meta."}${code}`);
+  }
   return payload;
 }
 
