@@ -73,9 +73,7 @@ export default async function(req: Request) {
       const currentConfig = current.config || {};
       const nextConfig = data.config || currentConfig;
       const isVisualDraft = resource === 'automation'
-        && (currentConfig.editor_mode === 'visual_draft'
-          || currentConfig.execution_enabled === false
-          || nextConfig.editor_mode === 'visual_draft'
+        && (nextConfig.editor_mode === 'visual_draft'
           || nextConfig.execution_enabled === false);
       const attemptsVisualDraftActivation = isVisualDraft && data.status === 'ativa';
 
