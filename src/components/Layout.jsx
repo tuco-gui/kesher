@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Outlet, Link, useLocation } from 'react-router-dom';
-import { Home, LayoutDashboard, Building2, BarChart3, MessageSquare, Zap, Plug, CreditCard, UserCog, Settings, Menu, X, Activity, ShieldCheck, Users } from 'lucide-react';
+import { Home, LayoutDashboard, Building2, BarChart3, MessageSquare, Zap, Plug, CreditCard, UserCog, Settings, Menu, X, Activity, ShieldCheck, Users, Contact } from 'lucide-react';
 import { useAuth } from '@/lib/AuthContext';
 
 const generalItems = [
@@ -12,6 +12,7 @@ const generalItems = [
 
 const engagementItems = [
   { label: "Conversas", path: "/conversas", icon: MessageSquare },
+  { label: "CRM", path: "/crm", icon: Contact },
   { label: "Automações", path: "/automations", icon: Zap },
   { label: "Integrações", path: "/integracoes", icon: Plug },
 ];

@@ -1,5 +1,23 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
-import { getAccessibleClients } from '../../shared/clientAccess';
+
+async function getAccessibleClients(base44, authUser) {
+  const email = String(authUser?.email || '').trim().toLowerCase();
+  const [userRows, clients] = await Promise.all([
+    base44.asServiceRole.entities.User.filter({ email }, '-created_date', 50),
+    base44.asServiceRole.entities.Client.list('-created_date', 500),
+  ]);
+  const rows = (userRows || []).filter((r) => r.active !== false);
+  const companyIds = [...new Set(rows.flatMap((r) => (Array.isArray(r.company_ids) ? r.company_ids : [])))];
+  const appUser = rows.find((r) => Array.isArray(r.company_ids) && r.company_ids.length > 0) || rows[0] || null;
+  const agencyAdmin = authUser?.role === 'admin' && (!appUser?.account_role || appUser.account_role === 'agency_owner');
+  return agencyAdmin
+    ? (clients || [])
+    : (clients || []).filter((c) =>
+        companyIds.includes(c.id) ||
+        c.assigned_user_id === appUser?.id ||
+        String(c.owner_email || '').trim().toLowerCase() === email
+      );
+}
 
 function buildDraft(rating: number, reviewerName: string, clientName: string) {
   const name = reviewerName?.trim() ? reviewerName.trim() : '';
@@ -25,7 +43,7 @@ export default async function(req: Request) {
       return Response.json({ error: 'client_id e rating são obrigatórios' }, { status: 400 });
     }
 
-    const { accessibleClients } = await getAccessibleClients(base44, user);
+    const accessibleClients = await getAccessibleClients(base44, user);
     const client = accessibleClients.find((c) => c.id === client_id);
     if (!client) return Response.json({ error: 'Cliente não encontrado ou sem acesso' }, { status: 404 });
 

@@ -1,0 +1,105 @@
+{
+  "name": "Contact",
+  "type": "object",
+  "properties": {
+    "client_id": {
+      "type": "string",
+      "title": "Cliente ID"
+    },
+    "client_name": {
+      "type": "string",
+      "title": "Nome do Cliente"
+    },
+    "channel_id": {
+      "type": "string",
+      "title": "Canal ID"
+    },
+    "name": {
+      "type": "string",
+      "title": "Nome"
+    },
+    "email": {
+      "type": "string",
+      "title": "Email"
+    },
+    "phone": {
+      "type": "string",
+      "title": "Telefone"
+    },
+    "source": {
+      "type": "string",
+      "enum": [
+        "google_review",
+        "instagram",
+        "facebook",
+        "messenger",
+        "whatsapp",
+        "manual"
+      ],
+      "title": "Origem"
+    },
+    "external_id": {
+      "type": "string",
+      "title": "ID Externo"
+    },
+    "last_interaction_at": {
+      "type": "string",
+      "title": "\u00daltima Intera\u00e7\u00e3o"
+    },
+    "interaction_count": {
+      "type": "integer",
+      "default": 0,
+      "title": "Intera\u00e7\u00f5es"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "novo",
+        "contatado",
+        "convertido",
+        "perdido"
+      ],
+      "default": "novo",
+      "title": "Status"
+    },
+    "tags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "default": [],
+      "title": "Tags"
+    },
+    "notes": {
+      "type": "string",
+      "title": "Observa\u00e7\u00f5es"
+    }
+  },
+  "required": [
+    "client_id",
+    "name",
+    "source"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
