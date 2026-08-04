@@ -122,9 +122,16 @@ export default async function(req: Request) {
     // As flags de bloqueio e a resposta manual são mantidas no Base44; sobreponha-as
     // por ID externo mesmo quando o conteúdo principal vier do Supabase.
     const localReviews = await base44.asServiceRole.entities.Review.filter({ channel_id }, '-created_date', 5000);
-    const localByShortId = new Map((localReviews || []).map((item: any) => [
-      String(item.google_review_id || '').split('/').pop(), item,
-    ]));
+    const localByShortId = new Map();
+    const isPosted = (s: string) => ['posted', 'respondida'].includes(s);
+    for (const item of (localReviews || [])) {
+      const key = String(item.google_review_id || '').split('/').pop();
+      if (!key) continue;
+      const existing = localByShortId.get(key);
+      if (!existing || (isPosted(item.response_status) && !isPosted(existing.response_status))) {
+        localByShortId.set(key, item);
+      }
+    }
     reviews = reviews.map((review: any) => {
       const key = String(review.external_review_id || review.google_review_id || review.id || '').split('/').pop();
       const local = localByShortId.get(key);

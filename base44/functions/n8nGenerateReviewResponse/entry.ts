@@ -19,6 +19,12 @@ function replaceTokens(template: string, values: Record<string, string>) {
     .replace(/\{avaliacao\}/g, values.rating || '');
 }
 
+function canonicalReviewId(rawId: string, accountId: string, locationId: string): string {
+  if (!rawId) return '';
+  if (String(rawId).startsWith('accounts/')) return String(rawId);
+  return 'accounts/' + accountId + '/locations/' + locationId + '/reviews/' + rawId;
+}
+
 export default async function(req: Request) {
   try {
     if (!authorized(req)) return Response.json({ error: 'Unauthorized' }, { status: 401 });
@@ -73,8 +79,14 @@ export default async function(req: Request) {
     ) || (automationCandidates || []).find((item) => item?.status === 'ativa' && item.automation_type === 'auto_reply_review');
     const replyConfig = activeAutomation?.config || {};
 
-    const existing = await base44.asServiceRole.entities.Review.filter({ google_review_id });
-    const current = existing[0];
+    // Canonicaliza o google_review_id para o mesmo formato usado pelo syncGoogleReviews,
+    // evitando registros duplicados com IDs diferentes (canônico vs bruto).
+    const effectiveAccountId = zernio_account_id || business.zernio_account_id || '';
+    const canonicalId = canonicalReviewId(google_review_id, effectiveAccountId, business.google_location_id || '');
+    const existingByCanonical = await base44.asServiceRole.entities.Review.filter({ google_review_id: canonicalId });
+    const existingByRaw = await base44.asServiceRole.entities.Review.filter({ google_review_id });
+    const current = existingByCanonical[0] || existingByRaw[0];
+    const effectiveReviewId = canonicalId || google_review_id;
     const excludedIds = Array.isArray(replyConfig.excluded_review_ids) ? replyConfig.excluded_review_ids : [];
     const shortReviewId = String(google_review_id || '').split('/').pop() || '';
     if (current?.do_not_reply === true || excludedIds.includes(google_review_id) || excludedIds.includes(shortReviewId)) {
@@ -118,10 +130,10 @@ export default async function(req: Request) {
       if (!responseText) return Response.json({ error: 'A IA não retornou uma resposta válida' }, { status: 502 });
 
       const payload = {
-        client_id: current?.client_id || business.id,
+        client_id: resolvedChannel?.client_id || current?.client_id || business.id,
         channel_id: resolvedChannelId || current?.channel_id || '',
         client_name: business.name,
-        google_review_id,
+        google_review_id: effectiveReviewId,
         rating: intRating,
         reviewer_name: reviewer_name || '',
         comment: comment || '',
@@ -163,10 +175,10 @@ export default async function(req: Request) {
     }
 
     const payload = {
-      client_id: current?.client_id || business.id,
+      client_id: resolvedChannel?.client_id || current?.client_id || business.id,
       channel_id: resolvedChannelId || current?.channel_id || '',
       client_name: business.name,
-      google_review_id,
+      google_review_id: effectiveReviewId,
       rating: intRating,
       reviewer_name: reviewer_name || '',
       comment: comment || '',

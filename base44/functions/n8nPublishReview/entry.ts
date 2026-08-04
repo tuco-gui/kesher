@@ -30,9 +30,12 @@ async function updateSupabase(channelId: string, externalId: string, comment: st
   const mappingRows = await mapping.json().catch(() => []);
   const reviewflowChannelId = mappingRows?.[0]?.id;
   if (!mapping.ok || !reviewflowChannelId) return { status: 'mapping_missing' };
+  // O Supabase armazena o external_review_id no formato bruto (curto) da Zernio,
+  // enquanto o Base44 pode ter o ID canônico. Usa o último segmento para casar.
+  const shortExternalId = String(externalId || '').split('/').pop() || externalId;
   const reviewRes = await fetch(
     baseUrl + '/rest/v1/reviews?select=id&channel_id=eq.' + encodeURIComponent(reviewflowChannelId) +
-      '&external_review_id=eq.' + encodeURIComponent(externalId) + '&limit=1',
+      '&external_review_id=eq.' + encodeURIComponent(shortExternalId) + '&limit=1',
     { headers },
   );
   const reviewRows = await reviewRes.json().catch(() => []);
