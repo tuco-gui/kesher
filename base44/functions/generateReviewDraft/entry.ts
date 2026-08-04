@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.40';
+import { getAccessibleClients } from '../../shared/clientAccess';
 
 function buildDraft(rating: number, reviewerName: string, clientName: string) {
   const name = reviewerName?.trim() ? reviewerName.trim() : '';
@@ -24,8 +25,9 @@ export default async function(req: Request) {
       return Response.json({ error: 'client_id e rating são obrigatórios' }, { status: 400 });
     }
 
-    const client = await base44.asServiceRole.entities.Client.get(client_id);
-    if (!client) return Response.json({ error: 'Cliente não encontrado' }, { status: 404 });
+    const { accessibleClients } = await getAccessibleClients(base44, user);
+    const client = accessibleClients.find((c) => c.id === client_id);
+    if (!client) return Response.json({ error: 'Cliente não encontrado ou sem acesso' }, { status: 404 });
 
     const intRating = Number(rating);
     if (!Number.isInteger(intRating) || intRating < 1 || intRating > 5) {
