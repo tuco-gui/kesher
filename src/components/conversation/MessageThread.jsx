@@ -3,13 +3,13 @@ import { Send } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 
-export default function MessageThread({ conversation, messages, onSend }) {
+export default function MessageThread({ conversation, messages, onSend, sending }) {
   const [text, setText] = useState('');
   if (!conversation) {
     return <div className="flex items-center justify-center h-full text-muted-foreground text-sm">Selecione uma conversa para visualizar</div>;
   }
   const handleSend = () => {
-    if (!text.trim()) return;
+    if (!text.trim() || sending) return;
     onSend(text.trim());
     setText('');
   };
@@ -30,7 +30,7 @@ export default function MessageThread({ conversation, messages, onSend }) {
       </div>
       <div className="p-3 border-t flex gap-2">
         <Input value={text} onChange={(e) => setText(e.target.value)} placeholder="Escreva uma resposta..." onKeyDown={(e) => { if (e.key === 'Enter') handleSend(); }} />
-        <Button size="icon" onClick={handleSend}><Send className="w-4 h-4" /></Button>
+        <Button size="icon" onClick={handleSend} disabled={sending}><Send className="w-4 h-4" /></Button>
       </div>
     </div>
   );

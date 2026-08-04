@@ -2,16 +2,24 @@ import { useState, useEffect } from 'react';
 import { base44 } from '@/api/base44Client';
 import ConversationList from '@/components/conversation/ConversationList';
 import MessageThread from '@/components/conversation/MessageThread';
+import ChatwootInboxManager from '@/components/conversation/ChatwootInboxManager';
 import { Card } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { useAuth } from '@/lib/AuthContext';
+import { Settings } from 'lucide-react';
 import moment from 'moment';
 
 const providerLabels = { instagram: 'Instagram', facebook_page: 'Facebook', messenger: 'Messenger', google_business: 'Google', whatsapp: 'WhatsApp' };
 
 export default function Conversas() {
+  const { user } = useAuth();
+  const isAdmin = user?.role === 'admin' && (!user?.account_role || user.account_role === 'agency_owner');
   const [loading, setLoading] = useState(true);
   const [conversations, setConversations] = useState([]);
   const [selected, setSelected] = useState(null);
   const [messages, setMessages] = useState([]);
+  const [managerOpen, setManagerOpen] = useState(false);
+  const [sending, setSending] = useState(false);
 
   useEffect(() => {
     (async () => {
@@ -31,8 +39,9 @@ export default function Conversas() {
         const metaConvList = metaConvs.map((c) => {
           const ch = channelMap[c.channel_id] || {};
           const cl = clientMap[c.client_id] || {};
+          const isWhatsapp = (ch.channel_type || c.provider) === 'whatsapp';
           return {
-            id: c.id, source: 'meta', conversationId: c.id,
+            id: c.id, source: isWhatsapp ? 'whatsapp' : 'meta', conversationId: c.id,
             participant_name: c.participant_name || 'Contato',
             client_name: cl.name, provider: ch.channel_type || c.provider,
             channel_id: c.channel_id, channelLabel: providerLabels[ch.channel_type] || ch.channel_type,
@@ -79,7 +88,20 @@ export default function Conversas() {
   };
 
   const handleSend = async (text) => {
-    if (!selected || selected.source !== 'meta') return;
+    if (!selected) return;
+    if (selected.source === 'whatsapp') {
+      setSending(true);
+      try {
+        await base44.functions.invoke('sendChatwootMessage', {
+          conversation_id: selected.conversationId, text,
+        });
+        setMessages((prev) => [...prev, { id: Date.now(), direction: 'outbound', text }]);
+      } catch (e) {
+        console.error(e);
+      } finally { setSending(false); }
+      return;
+    }
+    if (selected.source !== 'meta') return;
     try {
       await base44.entities.MetaMessage.create({
         client_id: selected._raw.client_id, channel_id: selected._raw.channel_id,
@@ -92,18 +114,28 @@ export default function Conversas() {
 
   return (
     <div>
-      <h1 className="text-3xl font-bold tracking-tight mb-1">Conversas</h1>
-      <p className="text-muted-foreground mb-6">Inbox unificado de todos os canais conectados</p>
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h1 className="text-3xl font-bold tracking-tight mb-1">Conversas</h1>
+          <p className="text-muted-foreground mb-6">Inbox unificado de todos os canais conectados</p>
+        </div>
+        {isAdmin && (
+          <Button variant="outline" size="sm" onClick={() => setManagerOpen(true)}>
+            <Settings className="w-4 h-4" /> Chatwoot
+          </Button>
+        )}
+      </div>
       {loading ? (
         <div className="py-12 text-center text-muted-foreground">Carregando conversas...</div>
       ) : (
         <Card className="overflow-hidden p-0 h-[calc(100vh-220px)] min-h-[420px]">
           <div className="grid grid-cols-1 md:grid-cols-[320px_1fr] h-full">
             <div className="border-r min-h-[260px]"><ConversationList conversations={conversations} selectedId={selected?.id} onSelect={handleSelect} /></div>
-            <div className="min-h-[260px]"><MessageThread conversation={selected} messages={messages} onSend={handleSend} /></div>
+            <div className="min-h-[260px]"><MessageThread conversation={selected} messages={messages} onSend={handleSend} sending={sending} /></div>
           </div>
         </Card>
       )}
+      <ChatwootInboxManager open={managerOpen} onClose={() => setManagerOpen(false)} />
     </div>
   );
 }
