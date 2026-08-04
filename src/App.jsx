@@ -10,6 +10,8 @@ import Layout from '@/components/Layout';
 import Home from '@/pages/Home';
 import Dashboard from '@/pages/Dashboard';
 import Reports from '@/pages/Reports';
+import Painel from '@/pages/Painel';
+import EmBreve from '@/pages/EmBreve';
 import Usuarios from '@/pages/Usuarios';
 import CompanyUsersPage from '@/pages/CompanyUsersPage';
 import Settings from '@/pages/Settings';
@@ -46,8 +48,15 @@ const AuthenticatedApp = () => {
     <Routes>
       <Route element={<Layout />}>
         <Route path="/" element={<Home />} />
+        <Route path="/painel" element={<Painel />} />
         <Route path="/clients" element={<Dashboard />} />
         <Route path="/dashboard" element={<Reports />} />
+        <Route path="/conversas" element={<EmBreve />} />
+        <Route path="/automations" element={<EmBreve />} />
+        <Route path="/integracoes" element={<EmBreve />} />
+        <Route path="/planos" element={<EmBreve />} />
+        <Route path="/admin/monitor" element={<EmBreve />} />
+        <Route path="/admin/seguranca" element={<EmBreve />} />
         <Route path="/users" element={<Usuarios />} />
         <Route path="/company-users" element={<CompanyUsersPage />} />
         <Route path="/settings" element={<Settings />} />

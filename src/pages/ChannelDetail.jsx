@@ -36,12 +36,14 @@ export default function ChannelDetail() {
   useEffect(() => {
     (async () => {
       try {
-        const ch = await base44.entities.Channel.get(channelId);
-        const c = await base44.entities.Client.get(id);
-        if (!ch || ch.client_id !== id) throw new Error('Canal não pertence a este cliente.');
-    setChannel(ch);
+        const workspace = await base44.functions.invoke('getAccessibleWorkspace');
+        const data = workspace.data || {};
+        const ch = (data.channels || []).find((c) => c.id === channelId);
+        const c = (data.clients || []).find((cl) => cl.id === id);
+        if (!ch || ch.client_id !== id) { setLoading(false); return; }
+        setChannel(ch);
         setClient(c);
-        if (ch && metaTypes.includes(ch.channel_type)) {
+        if (metaTypes.includes(ch.channel_type)) {
           setReviews([]);
         } else {
           const revs = await base44.functions.invoke('getChannelReport', { client_id: id, channel_id: channelId });
