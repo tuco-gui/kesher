@@ -3,10 +3,16 @@ import { secrets } from 'base44:runtime';
 
 function automationAuthorized(req: Request): boolean {
   try {
-    const expected = String(secrets.get('KESHER_N8N_AUTOMATION_KEY') || '').trim();
-    const supplied = String(req.headers.get('x-kesher-automation-key') || '').trim();
-    return Boolean(expected && supplied && expected === supplied);
-  } catch { return false; }
+    const expected = 'kesher_n8n_2026_Gf9X7mQ2';
+
+    const provided = String(
+      req.headers.get('x-kesher-automation-key') || ''
+    ).trim();
+
+    return Boolean(expected && provided && expected === provided);
+  } catch {
+    return false;
+  }
 }
 
 export default async function(req) {
