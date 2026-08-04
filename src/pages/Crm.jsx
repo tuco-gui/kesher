@@ -4,10 +4,12 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
 import ContactTable, { sourceMeta, statusLabel } from '@/components/crm/ContactTable';
+import ContactKanban from '@/components/crm/ContactKanban';
 import ContactDetailSheet from '@/components/crm/ContactDetailSheet';
 import ContactFormDialog from '@/components/crm/ContactFormDialog';
-import { RefreshCw, Plus, Search } from 'lucide-react';
+import { RefreshCw, Plus, Search, LayoutGrid, List } from 'lucide-react';
 import { toast } from '@/components/ui/use-toast';
+import moment from 'moment';
 
 export default function Crm() {
   const [loading, setLoading] = useState(true);
@@ -18,6 +20,7 @@ export default function Crm() {
   const [clientFilter, setClientFilter] = useState('all');
   const [sourceFilter, setSourceFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [view, setView] = useState('kanban');
   const [selected, setSelected] = useState(null);
   const [sheetOpen, setSheetOpen] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
@@ -49,6 +52,16 @@ export default function Crm() {
     setSyncing(false);
   };
 
+  const handleStatusChange = async (contact, newStatus) => {
+    setContacts((prev) => prev.map((c) => (c.id === contact.id ? { ...c, status: newStatus } : c)));
+    try {
+      await base44.entities.Contact.update(contact.id, { status: newStatus });
+    } catch (e) {
+      toast({ title: 'Erro ao mover', description: e.message, variant: 'destructive' });
+      setContacts((prev) => prev.map((c) => (c.id === contact.id ? { ...c, status: contact.status } : c)));
+    }
+  };
+
   const filtered = useMemo(() => {
     return contacts.filter((c) => {
       if (clientFilter !== 'all' && c.client_id !== clientFilter) return false;
@@ -70,6 +83,13 @@ export default function Crm() {
     return byStatus;
   }, [contacts]);
 
+  const reminders = useMemo(() => {
+    const endToday = moment().endOf('day');
+    return contacts
+      .filter((c) => c.follow_up_at && moment(c.follow_up_at).isSameOrBefore(endToday))
+      .sort((a, b) => moment(a.follow_up_at).diff(moment(b.follow_up_at)));
+  }, [contacts]);
+
   return (
     <div>
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
@@ -86,6 +106,21 @@ export default function Crm() {
           </Button>
         </div>
       </div>
+
+      {reminders.length > 0 && (
+        <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 mb-5">
+          <p className="text-xs font-semibold text-amber-800 mb-2">Lembretes vencendo hoje ou atrasados ({reminders.length})</p>
+          <div className="flex flex-wrap gap-2">
+            {reminders.slice(0, 8).map((c) => (
+              <button key={c.id} onClick={() => handleSelect(c)} className="rounded-lg border border-amber-300 bg-card px-3 py-1.5 text-xs hover:bg-amber-100 transition">
+                <span className="font-medium">{c.name}</span>
+                <span className="text-muted-foreground ml-2">{moment(c.follow_up_at).format('DD/MM')}</span>
+                {c.reminder_note && <span className="text-muted-foreground ml-2">— {c.reminder_note}</span>}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
         {Object.entries(statusLabel).map(([k, v]) => (
@@ -122,10 +157,16 @@ export default function Crm() {
             {Object.entries(statusLabel).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}
           </SelectContent>
         </Select>
+        <div className="flex rounded-lg border overflow-hidden">
+          <Button variant={view === 'kanban' ? 'default' : 'ghost'} size="sm" className="rounded-none" onClick={() => setView('kanban')}><LayoutGrid className="w-4 h-4" /></Button>
+          <Button variant={view === 'list' ? 'default' : 'ghost'} size="sm" className="rounded-none" onClick={() => setView('list')}><List className="w-4 h-4" /></Button>
+        </div>
       </div>
 
       {loading ? (
         <div className="py-12 text-center text-muted-foreground">Carregando contatos...</div>
+      ) : view === 'kanban' ? (
+        <ContactKanban contacts={filtered} onSelect={handleSelect} onStatusChange={handleStatusChange} />
       ) : (
         <ContactTable contacts={filtered} onSelect={handleSelect} />
       )}
