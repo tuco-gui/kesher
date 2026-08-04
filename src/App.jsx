@@ -12,6 +12,7 @@ import Dashboard from '@/pages/Dashboard';
 import Reports from '@/pages/Reports';
 import Painel from '@/pages/Painel';
 import Automations from '@/pages/Automations';
+import Conversas from '@/pages/Conversas';
 import EmBreve from '@/pages/EmBreve';
 import Usuarios from '@/pages/Usuarios';
 import CompanyUsersPage from '@/pages/CompanyUsersPage';
@@ -52,7 +53,7 @@ const AuthenticatedApp = () => {
         <Route path="/painel" element={<Painel />} />
         <Route path="/clients" element={<Dashboard />} />
         <Route path="/dashboard" element={<Reports />} />
-        <Route path="/conversas" element={<EmBreve />} />
+        <Route path="/conversas" element={<Conversas />} />
         <Route path="/automations" element={<Automations />} />
         <Route path="/integracoes" element={<EmBreve />} />
         <Route path="/planos" element={<EmBreve />} />
