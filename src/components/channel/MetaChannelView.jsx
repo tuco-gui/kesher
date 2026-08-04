@@ -111,9 +111,15 @@ export default function MetaChannelView({ channel, client, onBack, onCreateAutom
         <Button variant="ghost" onClick={onBack} className="-ml-2">
           <ArrowLeft className="mr-2 h-4 w-4" /> Voltar
         </Button>
-        <Button onClick={onCreateAutomation}>
-          <Sparkles className="mr-2 h-4 w-4" /> Nova automação para este canal
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="outline" onClick={loadReport} disabled={loadingReport}>
+            <RefreshCw className={`mr-2 h-4 w-4 ${loadingReport ? 'animate-spin' : ''}`} />
+            {loadingReport ? 'Sincronizando...' : 'Sincronizar canal'}
+          </Button>
+          <Button onClick={onCreateAutomation}>
+            <Sparkles className="mr-2 h-4 w-4" /> Nova automação
+          </Button>
+        </div>
       </div>
 
       <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
