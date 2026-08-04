@@ -1,0 +1,71 @@
+{
+  "name": "Pipeline",
+  "type": "object",
+  "properties": {
+    "client_id": {
+      "type": "string",
+      "title": "Cliente ID"
+    },
+    "name": {
+      "type": "string",
+      "title": "Nome"
+    },
+    "pipeline_type": {
+      "type": "string",
+      "enum": [
+        "leads",
+        "pos_venda",
+        "custom"
+      ],
+      "default": "custom",
+      "title": "Tipo"
+    },
+    "stages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        }
+      },
+      "default": [],
+      "title": "Fases"
+    },
+    "position": {
+      "type": "integer",
+      "default": 0,
+      "title": "Ordem"
+    }
+  },
+  "required": [
+    "client_id",
+    "name"
+  ],
+  "rls": {
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

@@ -1,34 +1,36 @@
 import { DragDropContext, Droppable, Draggable } from '@hello-pangea/dnd';
 import { Badge } from '@/components/ui/badge';
-import { statusMeta, statusLabel, sourceMeta } from './ContactTable';
+import { sourceMeta } from './ContactTable';
 import { Bell } from 'lucide-react';
 import moment from 'moment';
 
-const columns = ['novo', 'contatado', 'convertido', 'perdido'];
-
-export default function ContactKanban({ contacts, onSelect, onStatusChange }) {
-  const byStatus = (s) => contacts.filter((c) => c.status === s);
+export default function ContactKanban({ contacts, stages, onSelect, onStageChange }) {
+  const byStage = (key) => contacts.filter((c) => c.stage === key);
 
   const onDragEnd = (res) => {
     if (!res.destination || res.destination.droppableId === res.source.droppableId) return;
     const contact = contacts.find((c) => c.id === res.draggableId);
-    if (contact) onStatusChange?.(contact, res.destination.droppableId);
+    if (contact) onStageChange?.(contact, res.destination.droppableId);
   };
+
+  if (!stages || stages.length === 0) {
+    return <div className="rounded-xl border bg-card p-8 text-center text-muted-foreground">Selecione um pipeline com fases definidas.</div>;
+  }
 
   return (
     <DragDropContext onDragEnd={onDragEnd}>
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-        {columns.map((col) => {
-          const items = byStatus(col);
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 overflow-x-auto">
+        {stages.map((col) => {
+          const items = byStage(col.key);
           return (
-            <Droppable key={col} droppableId={col}>
+            <Droppable key={col.key} droppableId={col.key}>
               {(provided) => (
-                <div ref={provided.innerRef} {...provided.droppableProps} className="rounded-xl border bg-muted/30 p-2 min-h-[240px]">
+                <div ref={provided.innerRef} {...provided.droppableProps} className="rounded-xl border bg-muted/30 p-2 min-h-[240px] flex flex-col">
                   <div className="flex items-center justify-between px-1 pb-2 mb-2 border-b border-border">
-                    <span className={`text-xs font-semibold px-2 py-0.5 rounded ${statusMeta[col]}`}>{statusLabel[col]}</span>
+                    <span className="text-xs font-semibold">{col.label}</span>
                     <span className="text-xs text-muted-foreground">{items.length}</span>
                   </div>
-                  <div className="space-y-2">
+                  <div className="space-y-2 flex-1">
                     {items.map((c, i) => {
                       const sm = sourceMeta[c.source] || sourceMeta.manual;
                       const overdue = c.follow_up_at && moment(c.follow_up_at).isBefore(moment(), 'day');

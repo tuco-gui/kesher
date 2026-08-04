@@ -34,6 +34,7 @@
         "facebook",
         "messenger",
         "whatsapp",
+        "website",
         "manual"
       ],
       "title": "Origem"
@@ -61,6 +62,14 @@
       ],
       "default": "novo",
       "title": "Status"
+    },
+    "pipeline_id": {
+      "type": "string",
+      "title": "Pipeline"
+    },
+    "stage": {
+      "type": "string",
+      "title": "Fase"
     },
     "tags": {
       "type": "array",

@@ -7,59 +7,54 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { AlertDialog, AlertDialogTrigger, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogAction, AlertDialogCancel } from '@/components/ui/alert-dialog';
-import { sourceMeta, statusLabel } from './ContactTable';
+import { sourceMeta } from './ContactTable';
 import { base44 } from '@/api/base44Client';
 import { toast } from '@/components/ui/use-toast';
 import { Trash2, Plus, X } from 'lucide-react';
 import moment from 'moment';
 
-export default function ContactDetailSheet({ contact, open, onOpenChange, onSaved }) {
-  const [status, setStatus] = useState('novo');
+export default function ContactDetailSheet({ contact, pipelines, open, onOpenChange, onSaved }) {
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');
   const [notes, setNotes] = useState('');
   const [followUp, setFollowUp] = useState('');
   const [reminderNote, setReminderNote] = useState('');
+  const [pipelineId, setPipelineId] = useState('');
+  const [stage, setStage] = useState('');
   const [custom, setCustom] = useState({});
   const [saving, setSaving] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     if (contact) {
-      setStatus(contact.status || 'novo');
       setEmail(contact.email || '');
       setPhone(contact.phone || '');
       setNotes(contact.notes || '');
       setFollowUp(contact.follow_up_at ? moment(contact.follow_up_at).format('YYYY-MM-DD') : '');
       setReminderNote(contact.reminder_note || '');
+      setPipelineId(contact.pipeline_id || '');
+      setStage(contact.stage || '');
       setCustom(contact.custom_fields && typeof contact.custom_fields === 'object' ? contact.custom_fields : {});
     }
   }, [contact]);
 
   const sm = contact ? sourceMeta[contact.source] || sourceMeta.manual : null;
+  const contactPipeline = pipelines.find((p) => p.id === pipelineId);
+  const clientPipelines = pipelines.filter((p) => p.client_id === contact?.client_id);
+  const stages = contactPipeline?.stages || [];
 
   const setField = (k, v) => setCustom((p) => ({ ...p, [k]: v }));
-  const renameField = (oldK, newK) => {
-    if (!newK || oldK === newK) return;
-    setCustom((p) => {
-      const copy = { ...p };
-      copy[newK] = copy[oldK];
-      delete copy[oldK];
-      return copy;
-    });
-  };
+  const renameField = (oldK, newK) => { if (!newK || oldK === newK) return; setCustom((p) => { const c = { ...p }; c[newK] = c[oldK]; delete c[oldK]; return c; }); };
   const removeField = (k) => setCustom((p) => { const c = { ...p }; delete c[k]; return c; });
   const addField = () => setCustom((p) => ({ ...p, [`campo_${Object.keys(p).length + 1}`]: '' }));
 
   const handleSave = async () => {
     setSaving(true);
     try {
-      const cleanedCustom = Object.fromEntries(Object.entries(custom).filter(([k, v]) => k.trim() && v !== undefined && v !== null && String(v).trim() !== ''));
+      const cleanedCustom = Object.fromEntries(Object.entries(custom).filter(([k, v]) => k.trim() && v != null && String(v).trim() !== ''));
       await base44.entities.Contact.update(contact.id, {
-        status, email, phone, notes,
-        follow_up_at: followUp || null,
-        reminder_note: reminderNote,
-        custom_fields: cleanedCustom,
+        email, phone, notes, pipeline_id: pipelineId, stage,
+        follow_up_at: followUp || null, reminder_note: reminderNote, custom_fields: cleanedCustom,
       });
       toast({ title: 'Contato atualizado' });
       onSaved?.();
@@ -99,14 +94,26 @@ export default function ContactDetailSheet({ contact, open, onOpenChange, onSave
               <p><span className="font-medium text-foreground">Cliente:</span> {contact.client_name || '—'}</p>
               <p><span className="font-medium text-foreground">Interações:</span> {contact.interaction_count || 0}</p>
             </div>
-            <div className="space-y-2">
-              <Label>Status</Label>
-              <Select value={status} onValueChange={setStatus}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {Object.entries(statusLabel).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}
-                </SelectContent>
-              </Select>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2">
+                <Label>Pipeline</Label>
+                <Select value={pipelineId} onValueChange={(v) => { setPipelineId(v); const p = pipelines.find((x) => x.id === v); setStage(p?.stages?.[0]?.key || ''); }}>
+                  <SelectTrigger><SelectValue placeholder="Pipeline" /></SelectTrigger>
+                  <SelectContent>
+                    {clientPipelines.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label>Fase</Label>
+                <Select value={stage} onValueChange={setStage}>
+                  <SelectTrigger><SelectValue placeholder="Fase" /></SelectTrigger>
+                  <SelectContent>
+                    {stages.map((s) => <SelectItem key={s.key} value={s.key}>{s.label}</SelectItem>)}
+                    {stages.length === 0 && <SelectItem value={contact.stage || ''} disabled>Sem fases</SelectItem>}
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-2">
