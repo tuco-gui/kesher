@@ -19,13 +19,14 @@ async function getAccessibleClients(base44, authUser) {
       );
 }
 
-const providerToSource = (p) => {
-  switch (p) {
+const channelToSource = (t) => {
+  switch (t) {
     case 'instagram': return 'instagram';
     case 'facebook_page': return 'facebook';
     case 'messenger': return 'messenger';
     case 'whatsapp': return 'whatsapp';
-    default: return p || 'manual';
+    case 'google_business': return 'google_review';
+    default: return t || 'manual';
   }
 };
 
@@ -40,15 +41,18 @@ export default async function(req: Request) {
     const clientName = (id) => accessibleClients.find((c) => c.id === id)?.name || '';
     if (clientIds.length === 0) return Response.json({ success: true, created: 0, updated: 0, total: 0 });
 
-    const [reviews, convs, comments] = await Promise.all([
+    const [reviews, convs, comments, channels] = await Promise.all([
       base44.asServiceRole.entities.Review.list('-created_date', 1000),
       base44.asServiceRole.entities.MetaConversation.list('-last_message_at', 1000),
       base44.asServiceRole.entities.MetaComment.list('-occurred_at', 1000),
+      base44.asServiceRole.entities.Channel.list('-created_date', 500),
     ]);
+    const channelType = Object.fromEntries((channels || []).map((c) => [c.id, c.channel_type]));
 
     const agg = new Map();
     const add = (cand) => {
       if (!cand.external_id || !clientIds.includes(cand.client_id)) return;
+      if (!cand.name || !cand.name.trim()) return;
       const key = `${cand.client_id}:${cand.external_id}`;
       const prev = agg.get(key);
       if (prev) {
@@ -62,26 +66,50 @@ export default async function(req: Request) {
     for (const r of (reviews || [])) {
       add({
         client_id: r.client_id, client_name: r.client_name || clientName(r.client_id),
-        channel_id: r.channel_id || '', name: r.reviewer_name || 'Avaliador',
+        channel_id: r.channel_id || '', name: (r.reviewer_name || '').trim(),
         source: 'google_review', external_id: r.google_review_id || r.id,
         last_interaction_at: r.created_date || '',
       });
     }
     for (const c of (convs || [])) {
+      const name = (c.participant_name || '').trim();
+      if (!name) continue;
+      const src = channelToSource(channelType[c.channel_id] || c.provider);
       add({
         client_id: c.client_id, client_name: clientName(c.client_id),
-        channel_id: c.channel_id || '', name: c.participant_name || 'Contato',
-        source: providerToSource(c.provider), external_id: c.participant_id || c.external_conversation_id,
+        channel_id: c.channel_id || '', name,
+        source: src, external_id: c.participant_id || c.external_conversation_id,
         last_interaction_at: c.last_message_at || '',
       });
     }
+    const commentByAuthor = new Map();
     for (const m of (comments || [])) {
+      const name = (m.author_name || '').trim();
+      if (!name || !m.author_id || !clientIds.includes(m.client_id)) continue;
+      const key = `${m.client_id}:${m.author_id}`;
+      const prev = commentByAuthor.get(key);
+      if (prev) {
+        prev.count += 1;
+        if ((m.occurred_at || '') > prev.last) prev.last = m.occurred_at || '';
+      } else {
+        commentByAuthor.set(key, {
+          client_id: m.client_id, name,
+          source: channelToSource(channelType[m.channel_id]),
+          channel_id: m.channel_id || '', external_id: m.author_id,
+          last: m.occurred_at || '', count: 1,
+        });
+      }
+    }
+    for (const v of commentByAuthor.values()) {
       add({
-        client_id: m.client_id, client_name: clientName(m.client_id),
-        channel_id: m.channel_id || '', name: m.author_name || 'Autor',
-        source: providerToSource('instagram'), external_id: m.external_comment_id,
-        last_interaction_at: m.occurred_at || '',
+        client_id: v.client_id, client_name: clientName(v.client_id),
+        channel_id: v.channel_id, name: v.name, source: v.source,
+        external_id: v.external_id, last_interaction_at: v.last,
       });
+      // fix interaction count for aggregated authors
+      const key = `${v.client_id}:${v.external_id}`;
+      const entry = agg.get(key);
+      if (entry && v.count > entry.interaction_count) entry.interaction_count = v.count;
     }
 
     const existing = await base44.asServiceRole.entities.Contact.list('-created_date', 2000);

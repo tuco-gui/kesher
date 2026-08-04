@@ -73,6 +73,20 @@
     "notes": {
       "type": "string",
       "title": "Observa\u00e7\u00f5es"
+    },
+    "follow_up_at": {
+      "type": "string",
+      "format": "date-time",
+      "title": "Lembrete (Data)"
+    },
+    "reminder_note": {
+      "type": "string",
+      "title": "Nota do Lembrete"
+    },
+    "custom_fields": {
+      "type": "object",
+      "title": "Campos Personalizados",
+      "default": {}
     }
   },
   "required": [
