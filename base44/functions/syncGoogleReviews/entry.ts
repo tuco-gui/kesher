@@ -122,20 +122,28 @@ async function syncOneReviewToReviewflow(baseUrl: string, serviceKey: string, co
   const existing = await supabaseRequest(
     baseUrl,
     serviceKey,
-    'reviews?select=id&' + filterParam('channel_id', context.channel_id) +
+    'reviews?select=id,response_status,response_text&' + filterParam('channel_id', context.channel_id) +
       '&' + filterParam('external_review_id', externalId) + '&limit=1',
   );
   if (!existing.response.ok) throw new Error('Falha ao consultar reviewflow.reviews');
 
   if (existing.data?.[0]?.id) {
+    const prev = existing.data[0];
+    const alreadyPosted = prev.response_status === 'posted';
+    // Não rebaixa de 'posted' para 'pending' nem sobrescreve response_text já publicada.
+    const mergedPayload = {
+      ...payload,
+      response_status: alreadyPosted || hasReply ? 'posted' : payload.response_status,
+      response_text: payload.response_text || prev.response_text || null,
+    };
     const updated = await supabaseRequest(
       baseUrl,
       serviceKey,
-      'reviews?id=eq.' + encodeURIComponent(existing.data[0].id),
+      'reviews?id=eq.' + encodeURIComponent(prev.id),
       {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', Prefer: 'return=minimal' },
-        body: JSON.stringify(payload),
+        body: JSON.stringify(mergedPayload),
       },
     );
     if (!updated.response.ok) throw new Error('Falha ao atualizar reviewflow.reviews');
@@ -307,7 +315,20 @@ export default async function(req) {
       });
 
       if (existing.length > 0) {
-        await base44.asServiceRole.entities.Review.update(existing[0].id, payload);
+        const prev = existing[0];
+        const alreadyPosted = prev.response_status === 'posted';
+        const zernioHasReply = payload.response_status === 'posted';
+        // Preserva dados de resposta já registrados pelo N8n/automação quando
+        // a Zernio ainda não reflete a resposta publicada.
+        const mergedPayload = {
+          ...payload,
+          response_status: alreadyPosted || zernioHasReply ? 'posted' : payload.response_status,
+          generated_response: payload.generated_response || prev.generated_response || '',
+          auto_responded: prev.auto_responded || payload.auto_responded || false,
+          user_notified: prev.user_notified || false,
+          needs_manual_review: prev.needs_manual_review || false,
+        };
+        await base44.asServiceRole.entities.Review.update(prev.id, mergedPayload);
         updated += 1;
       } else {
         await base44.asServiceRole.entities.Review.create(payload);
