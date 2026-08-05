@@ -22,9 +22,11 @@ export default async function (req: Request) {
   const body = await req.json().catch(() => null);
   if (!body) return json({ error: "Payload inválido" }, 400);
 
-  const eventType = body?.event_type;
-  const data = body?.event_data || {};
-  const inboxId = String(data.inbox_id || data?.inbox?.id || "");
+  // Payload real do Chatwoot: campos no topo do objeto, evento em `event`
+  // (não `event_type`/`event_data` — o webhook_data do Chatwoot faz merge direto).
+  const eventType = body?.event;
+  const isConversationEvent = String(eventType).startsWith("conversation_");
+  const inboxId = String(body?.inbox?.id ?? body?.inbox_id ?? body?.conversation?.inbox_id ?? "");
   if (!inboxId) return json({ ok: true, ignored: true, reason: "no_inbox" });
 
   const base44 = createClientFromRequest(req);
@@ -35,15 +37,14 @@ export default async function (req: Request) {
   if (!channel) return json({ ok: true, ignored: true, reason: "inbox_not_linked" });
 
   const clientId = channel.client_id;
-  const convId = String(data.conversation_id || data?.id || "");
-  const sender = data.sender || data?.contact || data?.conversation?.contact || {};
-  const senderName =
-    sender.name || sender.display_name || data?.conversation?.messages?.[0]?.sender?.name || "Contato WhatsApp";
+  const convId = String(isConversationEvent ? body?.id ?? "" : body?.conversation?.id ?? "");
+  const sender = body?.sender ?? body?.meta?.sender ?? body?.conversation?.meta?.sender ?? {};
+  const senderName = sender.name || sender.available_name || "Contato WhatsApp";
   const phone = sender.phone_number || sender.identifier || "";
-  const content = data.content || data?.message?.content || data?.content_attributes?.body || "";
-  const msgType = data.message_type; // 0 = incoming, 1 = outgoing, "outgoing"
-  const occurredAt = data.created_at
-    ? new Date(typeof data.created_at === "number" ? data.created_at * 1000 : data.created_at).toISOString()
+  const content = body?.content ?? body?.messages?.[0]?.content ?? "";
+  const msgType = body?.message_type; // 0 = incoming, 1 = outgoing (inteiro, cru do banco)
+  const occurredAt = body?.created_at
+    ? new Date(typeof body.created_at === "number" ? body.created_at * 1000 : body.created_at).toISOString()
     : new Date().toISOString();
   const externalConvId = `chatwoot:${convId}`;
 
@@ -59,8 +60,8 @@ export default async function (req: Request) {
       external_conversation_id: externalConvId,
       participant_id: String(sender.id || phone || convId),
       participant_name: senderName,
-      status: data.status === "open" ? "open" : "closed",
-      unread_count: Number(data.unread_count || 0),
+      status: body?.status === "open" ? "open" : "closed",
+      unread_count: Number(body?.unread_count || 0),
       last_message_text: content || "",
       last_message_at: occurredAt,
     };
@@ -70,8 +71,8 @@ export default async function (req: Request) {
   }
 
   if (eventType === "message_created" || eventType === "message_updated") {
-    if (!convId || !data.id) return json({ ok: true, ignored: true });
-    const msgExternalId = `chatwoot:${data.id}`;
+    if (!convId || !body?.id) return json({ ok: true, ignored: true });
+    const msgExternalId = `chatwoot:${body.id}`;
     const direction = msgType === 1 || msgType === "outgoing" ? "outbound" : "inbound";
     const dup = await base44.asServiceRole.entities.MetaMessage.filter({
       channel_id: channel.id,
