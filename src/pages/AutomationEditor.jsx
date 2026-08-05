@@ -31,7 +31,6 @@ import {
   validateGraph,
 } from '@/components/automation-editor/automationGraph';
 import { buildAutomationStateUpdate } from '@/components/automation-editor/automationActivation';
-import FlowBuilderErrorBoundary from '@/components/automation-editor/FlowBuilderErrorBoundary';
 
 const META_CHANNELS = new Set(['instagram', 'facebook_page', 'messenger']);
 
@@ -437,31 +436,30 @@ export default function AutomationEditor() {
                 <div className="flex items-center justify-center bg-zinc-100 p-8"><div className="w-full max-w-sm rounded-[2.5rem] border-[10px] border-zinc-900 bg-white p-6 shadow-xl"><div className="mx-auto mb-8 h-5 w-28 rounded-full bg-zinc-900" />{nodes.filter((node) => node.type === 'message').length ? <div className="space-y-3">{nodes.filter((node) => node.type === 'message').map((node) => <div key={node.id} className="mr-8 rounded-2xl rounded-tl-sm bg-zinc-100 p-4 text-sm">{node.data.mode === 'ai' ? 'Resposta gerada com IA' : node.data.text || 'Configure esta mensagem'}</div>)}</div> : <p className="text-center text-sm text-zinc-400">Adicione uma mensagem para visualizar a conversa.</p>}</div></div>
               </div>
             ) : (
-            <FlowBuilderErrorBoundary>
-              <ReactFlow
-                nodes={nodes}
-                edges={edges}
-                nodeTypes={nodeTypes}
-                onNodesChange={onNodesChange}
-                onEdgesChange={onEdgesChange}
-                onConnect={onConnect}
-                onNodeClick={(_, node) => setSelectedNodeId(node.id)}
-                onPaneClick={() => setSelectedNodeId('')}
-                viewport={graphViewport}
-                onViewportChange={setGraphViewport}
-                minZoom={0.25}
-                maxZoom={2}
-                defaultEdgeOptions={{ type: 'smoothstep', animated: false, style: { stroke: '#52525b', strokeWidth: 2 } }}
-                colorMode="light"
-              >
-                <Background color="#d4d4d8" gap={24} size={1} />
-                <MiniMap
-                  nodeColor={(node) => node.type === 'trigger' || node.type === 'message' ? '#C4191F' : '#27272a'}
-                  maskColor="rgba(250,250,250,0.75)"
-                />
-                <Controls />
-              </ReactFlow>
-            </FlowBuilderErrorBoundary>
+            <ReactFlow
+              nodes={nodes}
+              edges={edges}
+              nodeTypes={nodeTypes}
+              onNodesChange={onNodesChange}
+              onEdgesChange={onEdgesChange}
+              onConnect={onConnect}
+              onNodeClick={(_, node) => setSelectedNodeId(node.id)}
+              onPaneClick={() => setSelectedNodeId('')}
+              viewport={graphViewport}
+              onViewportChange={setGraphViewport}
+              fitView
+              minZoom={0.25}
+              maxZoom={2}
+              defaultEdgeOptions={{ type: 'smoothstep', animated: false, style: { stroke: '#52525b', strokeWidth: 2 } }}
+              colorMode="light"
+            >
+              <Background color="#d4d4d8" gap={24} size={1} />
+              <MiniMap
+                nodeColor={(node) => node.type === 'trigger' || node.type === 'message' ? '#C4191F' : '#27272a'}
+                maskColor="rgba(250,250,250,0.75)"
+              />
+              <Controls />
+            </ReactFlow>
             )}
             {previewOpen && <div className="absolute inset-y-4 right-4 z-30 w-80 rounded-2xl border border-zinc-200 bg-white p-4 shadow-2xl"><div className="flex items-center justify-between"><h3 className="font-heading font-bold">Visualização</h3><Button variant="ghost" size="sm" onClick={() => setPreviewOpen(false)}>Fechar</Button></div><div className="mt-6 rounded-[2rem] border-8 border-zinc-900 p-5"><div className="space-y-3">{nodes.filter((node) => node.type === 'message').map((node) => <div key={node.id} className="rounded-2xl bg-zinc-100 p-3 text-sm">{node.data.mode === 'ai' ? 'Resposta com IA' : node.data.text || node.data.label}</div>)}</div></div></div>}
           </Card>
