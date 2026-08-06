@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
 import { AlertDialog, AlertDialogTrigger, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogAction, AlertDialogCancel } from '@/components/ui/alert-dialog';
 import { sourceMeta } from './ContactTable';
+import ContactConversationsPanel from './ContactConversationsPanel';
 import { base44 } from '@/api/base44Client';
 import { toast } from '@/components/ui/use-toast';
 import { Trash2, Plus, X } from 'lucide-react';
@@ -80,7 +81,7 @@ export default function ContactDetailSheet({ contact, pipelines, open, onOpenCha
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetContent className="w-full sm:max-w-md overflow-y-auto">
+      <SheetContent className="flex w-full flex-col overflow-y-auto sm:max-w-5xl">
         <SheetHeader>
           <SheetTitle>{contact?.name || 'Contato'}</SheetTitle>
           <SheetDescription className="flex items-center gap-2">
@@ -89,64 +90,69 @@ export default function ContactDetailSheet({ contact, pipelines, open, onOpenCha
           </SheetDescription>
         </SheetHeader>
         {contact && (
-          <div className="space-y-4 mt-4">
-            <div className="text-sm text-muted-foreground space-y-0.5">
-              <p><span className="font-medium text-foreground">Cliente:</span> {contact.client_name || '—'}</p>
-              <p><span className="font-medium text-foreground">Interações:</span> {contact.interaction_count || 0}</p>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-2">
-                <Label>Pipeline</Label>
-                <Select value={pipelineId} onValueChange={(v) => { setPipelineId(v); const p = pipelines.find((x) => x.id === v); setStage(p?.stages?.[0]?.key || ''); }}>
-                  <SelectTrigger><SelectValue placeholder="Pipeline" /></SelectTrigger>
-                  <SelectContent>
-                    {clientPipelines.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
-                  </SelectContent>
-                </Select>
+          <div className="mt-4 grid flex-1 grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+            <div className="space-y-4">
+              <div className="text-sm text-muted-foreground space-y-0.5">
+                <p><span className="font-medium text-foreground">Cliente:</span> {contact.client_name || '—'}</p>
+                <p><span className="font-medium text-foreground">Interações:</span> {contact.interaction_count || 0}</p>
               </div>
-              <div className="space-y-2">
-                <Label>Fase</Label>
-                <Select value={stage} onValueChange={setStage}>
-                  <SelectTrigger><SelectValue placeholder="Fase" /></SelectTrigger>
-                  <SelectContent>
-                    {stages.map((s) => <SelectItem key={s.key} value={s.key}>{s.label}</SelectItem>)}
-                    {stages.length === 0 && <SelectItem value={contact.stage || ''} disabled>Sem fases</SelectItem>}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-2">
-                <Label>Email</Label>
-                <Input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="email@exemplo.com" />
-              </div>
-              <div className="space-y-2">
-                <Label>Telefone</Label>
-                <Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+55..." />
-              </div>
-            </div>
-            <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-3">
-              <Label className="text-amber-800">Lembrete</Label>
-              <Input type="date" value={followUp} onChange={(e) => setFollowUp(e.target.value)} />
-              <Input value={reminderNote} onChange={(e) => setReminderNote(e.target.value)} placeholder="Nota do lembrete" />
-            </div>
-            <div className="space-y-2">
-              <Label>Observações</Label>
-              <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} placeholder="Anotações sobre o contato..." />
-            </div>
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <Label>Campos personalizados</Label>
-                <Button type="button" variant="ghost" size="sm" onClick={addField}><Plus className="w-3.5 h-3.5" /> Adicionar</Button>
-              </div>
-              {Object.entries(custom).map(([k, v]) => (
-                <div key={k} className="flex items-center gap-2">
-                  <Input className="flex-1" value={k} onChange={(e) => renameField(k, e.target.value)} placeholder="Campo" />
-                  <Input className="flex-1" value={v || ''} onChange={(e) => setField(k, e.target.value)} placeholder="Valor" />
-                  <Button type="button" variant="ghost" size="icon" onClick={() => removeField(k)}><X className="w-4 h-4" /></Button>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-2">
+                  <Label>Pipeline</Label>
+                  <Select value={pipelineId} onValueChange={(v) => { setPipelineId(v); const p = pipelines.find((x) => x.id === v); setStage(p?.stages?.[0]?.key || ''); }}>
+                    <SelectTrigger><SelectValue placeholder="Pipeline" /></SelectTrigger>
+                    <SelectContent>
+                      {clientPipelines.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
+                    </SelectContent>
+                  </Select>
                 </div>
-              ))}
-              {Object.keys(custom).length === 0 && <p className="text-xs text-muted-foreground">Nenhum campo personalizado.</p>}
+                <div className="space-y-2">
+                  <Label>Fase</Label>
+                  <Select value={stage} onValueChange={setStage}>
+                    <SelectTrigger><SelectValue placeholder="Fase" /></SelectTrigger>
+                    <SelectContent>
+                      {stages.map((s) => <SelectItem key={s.key} value={s.key}>{s.label}</SelectItem>)}
+                      {stages.length === 0 && <SelectItem value={contact.stage || ''} disabled>Sem fases</SelectItem>}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-2">
+                  <Label>Email</Label>
+                  <Input value={email} onChange={(e) => setEmail(e.target.value)} placeholder="email@exemplo.com" />
+                </div>
+                <div className="space-y-2">
+                  <Label>Telefone</Label>
+                  <Input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+55..." />
+                </div>
+              </div>
+              <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-3">
+                <Label className="text-amber-800">Lembrete</Label>
+                <Input type="date" value={followUp} onChange={(e) => setFollowUp(e.target.value)} />
+                <Input value={reminderNote} onChange={(e) => setReminderNote(e.target.value)} placeholder="Nota do lembrete" />
+              </div>
+              <div className="space-y-2">
+                <Label>Observações</Label>
+                <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} placeholder="Anotações sobre o contato..." />
+              </div>
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <Label>Campos personalizados</Label>
+                  <Button type="button" variant="ghost" size="sm" onClick={addField}><Plus className="w-3.5 h-3.5" /> Adicionar</Button>
+                </div>
+                {Object.entries(custom).map(([k, v]) => (
+                  <div key={k} className="flex items-center gap-2">
+                    <Input className="flex-1" value={k} onChange={(e) => renameField(k, e.target.value)} placeholder="Campo" />
+                    <Input className="flex-1" value={v || ''} onChange={(e) => setField(k, e.target.value)} placeholder="Valor" />
+                    <Button type="button" variant="ghost" size="icon" onClick={() => removeField(k)}><X className="w-4 h-4" /></Button>
+                  </div>
+                ))}
+                {Object.keys(custom).length === 0 && <p className="text-xs text-muted-foreground">Nenhum campo personalizado.</p>}
+              </div>
+            </div>
+            <div className="min-h-[420px] lg:min-h-0">
+              <ContactConversationsPanel contact={contact} />
             </div>
           </div>
         )}
