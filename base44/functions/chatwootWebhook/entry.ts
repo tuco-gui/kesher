@@ -7,6 +7,20 @@ function json(body: unknown, status = 200) {
   });
 }
 
+function normalizePhone(value: unknown) {
+  return String(value || "").replace(/\D/g, "");
+}
+
+// Compara pelos últimos 8 dígitos para tolerar DDI/DDD digitados de forma diferente
+// entre o cadastro do lead no CRM e o número real do WhatsApp.
+async function findContactIdByPhone(base44: any, clientId: string, phone: string) {
+  const suffix = normalizePhone(phone).slice(-8);
+  if (!suffix) return null;
+  const contacts = await base44.asServiceRole.entities.Contact.filter({ client_id: clientId });
+  const match = (contacts || []).find((c: any) => normalizePhone(c.phone).slice(-8) === suffix);
+  return match?.id || null;
+}
+
 export default async function (req: Request) {
   if (req.method === "GET") return json({ ok: true, service: "chatwoot-webhook" });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
@@ -41,6 +55,7 @@ export default async function (req: Request) {
   const sender = body?.sender ?? body?.meta?.sender ?? body?.conversation?.meta?.sender ?? {};
   const senderName = sender.name || sender.available_name || "Contato WhatsApp";
   const phone = sender.phone_number || sender.identifier || "";
+  const participantId = String(phone || sender.id || convId);
   const content = body?.content ?? body?.messages?.[0]?.content ?? "";
   const msgType = body?.message_type; // 0 = incoming, 1 = outgoing (inteiro, cru do banco)
   const occurredAt = body?.created_at
@@ -53,20 +68,25 @@ export default async function (req: Request) {
       channel_id: channel.id,
       external_conversation_id: externalConvId,
     });
-    const convData = {
+    const convData: Record<string, unknown> = {
       client_id: clientId,
       channel_id: channel.id,
       provider: "whatsapp",
       external_conversation_id: externalConvId,
-      participant_id: String(sender.id || phone || convId),
+      participant_id: participantId,
       participant_name: senderName,
       status: body?.status === "open" ? "open" : "closed",
       unread_count: Number(body?.unread_count || 0),
       last_message_text: content || "",
       last_message_at: occurredAt,
     };
-    if (existing?.length) await base44.asServiceRole.entities.MetaConversation.update(existing[0].id, convData);
-    else await base44.asServiceRole.entities.MetaConversation.create(convData);
+    if (existing?.length) {
+      if (!existing[0].contact_id) convData.contact_id = await findContactIdByPhone(base44, clientId, phone);
+      await base44.asServiceRole.entities.MetaConversation.update(existing[0].id, convData);
+    } else {
+      convData.contact_id = await findContactIdByPhone(base44, clientId, phone);
+      await base44.asServiceRole.entities.MetaConversation.create(convData);
+    }
     return json({ ok: true, synced: true });
   }
 
@@ -91,20 +111,23 @@ export default async function (req: Request) {
         channel_id: channel.id,
         provider: "whatsapp",
         external_conversation_id: externalConvId,
-        participant_id: String(sender.id || phone || convId),
+        participant_id: participantId,
         participant_name: senderName,
         status: "open",
         unread_count: direction === "inbound" ? 1 : 0,
         last_message_text: content,
         last_message_at: occurredAt,
+        contact_id: await findContactIdByPhone(base44, clientId, phone),
       });
       conversationId = created.id;
     } else {
-      await base44.asServiceRole.entities.MetaConversation.update(conversationId, {
+      const update: Record<string, unknown> = {
         last_message_text: content || convs[0].last_message_text,
         last_message_at: occurredAt,
         unread_count: direction === "inbound" ? Number(convs[0].unread_count || 0) + 1 : convs[0].unread_count,
-      });
+      };
+      if (!convs[0].contact_id) update.contact_id = await findContactIdByPhone(base44, clientId, phone);
+      await base44.asServiceRole.entities.MetaConversation.update(conversationId, update);
     }
 
     await base44.asServiceRole.entities.MetaMessage.create({
