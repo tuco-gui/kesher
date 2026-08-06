@@ -15,10 +15,10 @@ function normalizePhone(value: unknown) {
 // entre o cadastro do lead no CRM e o número real do WhatsApp.
 async function findContactIdByPhone(base44: any, clientId: string, phone: string) {
   const suffix = normalizePhone(phone).slice(-8);
-  if (!suffix) return null;
+  if (!suffix) return "";
   const contacts = await base44.asServiceRole.entities.Contact.filter({ client_id: clientId });
   const match = (contacts || []).find((c: any) => normalizePhone(c.phone).slice(-8) === suffix);
-  return match?.id || null;
+  return match?.id || "";
 }
 
 export default async function (req: Request) {
