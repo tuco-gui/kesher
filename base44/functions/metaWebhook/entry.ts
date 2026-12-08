@@ -113,6 +113,9 @@ const COMMENT_FLOW_PILOT_RULES = ["6b174eada63c52a303189eeb", "6b174c279aced7ada
 const isPilotRule = (item: any, channelId: string) => channelId === FIGUEIRA_CHANNEL &&
   item?.client_id === FIGUEIRA_CLIENT && COMMENT_FLOW_PILOT_RULES.includes(String(item.id));
 
+// This one alias was verified against the official media list for FIGUEIRA_IG.
+const FIGUEIRA_TEST_REEL = { shortcode: "DgmxA6ahJKE", mediaId: "18113903683901784" };
+
 function planKesherCommentFlow(flow: any = {}, event: any = {}) {
   if (!flow || !event) return null;
   const nodes = flow.nodes;
@@ -130,8 +133,11 @@ function planKesherCommentFlow(flow: any = {}, event: any = {}) {
   });
   let node = triggers[0];
   const data = node.data || {};
-  if (data.trigger !== "comment_specific" || !data.content_id || !event.mediaId ||
-      String(data.content_id) !== String(event.mediaId) || !matches(data.keywords)) return null;
+  const target = String(data.content_id || "").trim();
+  const mediaId = String(event.mediaId || "").trim();
+  const canonicalTarget = target === FIGUEIRA_TEST_REEL.shortcode ? FIGUEIRA_TEST_REEL.mediaId : target;
+  if (data.trigger !== "comment_specific" || !/^\d{1,32}$/.test(canonicalTarget) ||
+      canonicalTarget !== mediaId || !matches(data.keywords)) return null;
   const visited = new Set();
   const actions: { delivery: string; text: string }[] = [];
   let conditionSeen = false;
