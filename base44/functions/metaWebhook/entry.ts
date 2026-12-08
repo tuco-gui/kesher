@@ -105,6 +105,73 @@ async function createResponse(base44: any, automation: any, input: string, conte
   });
 }
 
+// Figueira-only pilot: inspect the two test rules, never invoke Meta for them.
+const FIGUEIRA_CLIENT = "6b16e6ba648afa20d3beac20";
+const FIGUEIRA_CHANNEL = "6b16e89464e01db78f3ae6ff";
+const FIGUEIRA_IG = "17841427778114399";
+const COMMENT_FLOW_PILOT_RULES = ["6b174eada63c52a303189eeb", "6b174c279aced7ada14d3675"];
+const isPilotRule = (item: any, channelId: string) => channelId === FIGUEIRA_CHANNEL &&
+  item?.client_id === FIGUEIRA_CLIENT && COMMENT_FLOW_PILOT_RULES.includes(String(item.id));
+
+function planKesherCommentFlow(flow: any = {}, event: any = {}) {
+  if (!flow || !event) return null;
+  const nodes = flow.nodes;
+  const edges = flow.edges;
+  if (!Array.isArray(nodes) || !Array.isArray(edges) || nodes.length < 4 || nodes.length > 5 ||
+      edges.length !== nodes.length - 1) return null;
+  const byId = new Map<string, any>(nodes.map((n: any) => [n?.id, n]));
+  if (byId.size !== nodes.length || nodes.some((n: any) => typeof n?.id !== "string" || !n.id)) return null;
+  const triggers = nodes.filter((n: any) => n.type === "trigger");
+  if (triggers.length !== 1) return null;
+  const text = String(event.text || "").normalize("NFKC").trim().toLowerCase();
+  const matches = (words: unknown = []) => Array.isArray(words) && words.some(word => {
+    const normalized = typeof word === "string" ? word.normalize("NFKC").trim().toLowerCase() : "";
+    return normalized && text.includes(normalized);
+  });
+  let node = triggers[0];
+  const data = node.data || {};
+  if (data.trigger !== "comment_specific" || !data.content_id || !event.mediaId ||
+      String(data.content_id) !== String(event.mediaId) || !matches(data.keywords)) return null;
+  const visited = new Set();
+  const actions: { delivery: string; text: string }[] = [];
+  let conditionSeen = false;
+  while (node && !visited.has(node.id)) {
+    visited.add(node.id);
+    const next = edges.filter((edge: any) => edge?.source === node.id);
+    if (node.type === "stop") {
+      return next.length === 0 && visited.size === nodes.length &&
+        actions.map(a => a.delivery).join(",") === "public_reply,private_reply" ? actions : null;
+    }
+    if (node.type === "condition") {
+      if (conditionSeen || actions.length || node.data?.match !== "contains" || !matches(node.data?.keywords)) return null;
+      conditionSeen = true;
+    } else if (node.type === "message") {
+      const message = node.data || {};
+      if (message.mode !== "template" || typeof message.text !== "string" || !message.text.trim()) return null;
+      actions.push({ delivery: message.delivery, text: message.text.trim() });
+    } else if (node !== triggers[0]) return null;
+    if (next.length !== 1 || ![undefined, null, "", "default", "true", "yes", "match"].includes(next[0].sourceHandle)) return null;
+    node = byId.get(next[0].target);
+  }
+  return null;
+}
+
+async function observeFigueiraCommentFlow(base44: any, channel: any, event: any) {
+  if (channel.id !== FIGUEIRA_CHANNEL || channel.client_id !== FIGUEIRA_CLIENT ||
+      channel.channel_type !== "instagram" || event.object !== "instagram" ||
+      event.accountId !== FIGUEIRA_IG) return null;
+  const candidates = await base44.asServiceRole.entities.Automation.filter({
+    client_id: FIGUEIRA_CLIENT, channel_id: FIGUEIRA_CHANNEL, status: "ativa",
+  });
+  for (const id of COMMENT_FLOW_PILOT_RULES) {
+    const rule = (candidates || []).find((item: any) => item.id === id && isPilotRule(item, channel.id));
+    if (rule?.config?.execution_enabled !== true || rule.config.editor_mode !== "published") continue;
+    const actions = planKesherCommentFlow(rule.config.visual_builder, event);
+    if (actions) return { mode: "observe", automation_id: rule.id, actions: actions.map(a => a.delivery) };
+  }
+  return null;
+}
+
 async function findAutomation(base44: any, channelId: string, eventType: string, text: string) {
   const automations = await base44.asServiceRole.entities.Automation.filter({
     channel_id: channelId,
@@ -112,7 +179,7 @@ async function findAutomation(base44: any, channelId: string, eventType: string,
   });
   const executableAutomations = (automations || []).filter((item: any) => {
     const config = item?.config || {};
-    return config.execution_enabled === true && config.editor_mode === "published";
+    return !isPilotRule(item, channelId) && config.execution_enabled === true && config.editor_mode === "published";
   });
 
   const normalized = String(text || "").trim().toLowerCase();
@@ -170,6 +237,11 @@ async function processComment(base44: any, channel: any, event: any, client: any
     status: "received",
     occurred_at: event.occurredAt || new Date().toISOString(),
   });
+
+  const observation = await observeFigueiraCommentFlow(base44, channel, event);
+  if (observation) {
+    return { stored: true, automated: false, automation_id: observation.automation_id, observation };
+  }
 
   const automation = await findAutomation(base44, channel.id, "comment", event.text || "");
   if (!automation) return { stored: true, automated: false };
@@ -318,7 +390,8 @@ function normalize(payload: any) {
         object: payload.object,
         accountId: String(entry.id || value.page_id || ""),
         commentId: String(commentId),
-        mediaId: String(value.media_id || value.post_id || ""),
+        mediaId: String(value.media_id || value.post_id ||
+          (payload.object === "instagram" && String(entry.id) === FIGUEIRA_IG ? value.media?.id : "") || ""),
         parentId: String(value.parent_id || ""),
         authorId: String(value.from?.id || value.user_id || ""),
         authorName: value.from?.name || value.username || "",
@@ -409,6 +482,7 @@ export default async function(req: Request) {
         automation_id: result.automation_id || "",
         error: result.error ? "Falha ao executar a automação. Consulte o comentário ou a mensagem vinculada." : "",
         processed_at: new Date().toISOString(),
+        ...('observation' in result && result.observation ? { payload: safePayload({ ...event, observation: result.observation }) } : {}),
       });
       results.push(result);
     }
